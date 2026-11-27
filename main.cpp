@@ -3,6 +3,7 @@ int aaa;
 void main()
 {
 	int bbb;
+	int ccc;
 	char ccc[30];
 	
 	bbb=111;
