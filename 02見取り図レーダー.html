@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>YouTube探索動画 × 見取り図 同期＆マッピング作成ツール</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: #141414;
+      color: #eee;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      padding: 8px 14px;
+      background: #202020;
+      border-bottom: 1px solid #333;
+      font-size: 13px;
+    }
+    header input[type="text"] {
+      padding: 4px 8px;
+      background: #2c2c2c;
+      border: 1px solid #444;
+      color: #fff;
+      border-radius: 4px;
+    }
+    #yt-input { width: 200px; }
+    #map-path-input { width: 190px; }
+    button {
+      padding: 5px 10px;
+      background: #333;
+      border: 1px solid #555;
+      color: #fff;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    button:hover { background: #444; }
+    button.primary { background: #0066cc; border-color: #0077ee; }
+    button.primary:hover { background: #0077ee; }
+    button.save-btn { background: #1e5f3b; border-color: #2c8252; }
+    button.save-btn:hover { background: #26784b; }
+    button.danger { background: #882222; border-color: #aa3333; }
+    button.danger:hover { background: #aa3333; }
+    label.file-btn {
+      padding: 5px 10px;
+      background: #2d4a3e;
+      border: 1px solid #3e6b58;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    label.file-btn:hover { background: #385c4d; }
+
+    main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+    .pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      border-right: 1px solid #333;
+      overflow: hidden;
+    }
+    .pane:last-child { border-right: none; }
+
+    #player-wrapper {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border: 1px solid #333;
+    }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 8px 0;
+      font-size: 13px;
+      color: #bbb;
+    }
+    .time-badge {
+      font-family: monospace;
+      font-size: 15px;
+      color: #00d4ff;
+      font-weight: bold;
+    }
+
+    .data-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 120px;
+    }
+    .data-toolbar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .file-status {
+      font-size: 12px;
+      color: #9cdcfe;
+      margin-left: 4px;
+    }
+    textarea#json-io {
+      flex: 1;
+      width: 100%;
+      background: #1a1a1a;
+      color: #9cdcfe;
+      border: 1px solid #333;
+      border-radius: 4px;
+      padding: 8px;
+      font-family: monospace;
+      font-size: 12px;
+      resize: none;
+    }
+
+    .map-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 13px;
+      gap: 8px;
+    }
+    .map-status-note {
+      font-size: 12px;
+      color: #aaa;
+    }
+    .canvas-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0d0d0d;
+      border: 1px solid #333;
+      overflow: auto;
+      position: relative;
+    }
+    canvas#map-canvas {
+      cursor: crosshair;
+      box-shadow: 0 0 12px rgba(0,0,0,0.6);
+    }
+    .hint {
+      margin-top: 6px;
+      font-size: 12px;
+      color: #999;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <strong>YouTube URL/ID:</strong>
+      <input type="text" id="yt-input" value="M7lc1UVf-VE" placeholder="YouTubeのURLまたはID">
+      <button class="primary" id="load-yt-btn">動画読込</button>
+    </div>
+    <div>
+      <label class="file-btn">
+        見取り図画像を選択
+        <input type="file" id="map-image-input" accept="image/*" hidden>
+      </label>
+      <strong>画像パス:</strong>
+      <input type="text" id="map-path-input" value="" placeholder="例: ./maps/floor1.png">
+      <button id="load-map-path-btn">パス読込</button>
+    </div>
+    <div style="margin-left:auto; display:flex; gap:10px; align-items:center;">
+      <label><input type="checkbox" id="record-mode-chk" checked> クリックで座標記録</label>
+      <label><input type="checkbox" id="show-points-chk" checked> 記録点を表示</label>
+    </div>
+  </header>
+
+  <main>
+    <div class="pane">
+      <div id="player-wrapper">
+        <div id="player"></div>
+      </div>
+
+      <div class="status-bar">
+        <div>再生時間: <span class="time-badge" id="time-display">0.00</span> 秒</div>
+        <div>
+          <button id="step-back-btn">-0.5秒</button>
+          <button id="play-pause-btn">再生 / 一時停止</button>
+          <button id="step-fwd-btn">+0.5秒</button>
+        </div>
+      </div>
+
+      <div class="data-panel">
+        <div class="data-toolbar">
+          <strong>ルートJSON:</strong>
+          <button id="open-json-btn">JSON読込</button>
+          <input type="file" id="json-file-input" accept=".json,application/json" hidden>
+          <button class="save-btn" id="overwrite-json-btn">上書き保存</button>
+          <button class="save-btn" id="save-as-json-btn">名前を付けて保存</button>
+          <button id="apply-json-btn">JSON反映</button>
+          <button id="copy-json-btn">コピー</button>
+          <button class="danger" id="undo-point-btn">1つ戻る</button>
+          <button class="danger" id="clear-points-btn">全消去</button>
+          <span class="file-status" id="file-status-label">ファイル: 未指定</span>
+        </div>
+        <textarea id="json-io" spellcheck="false"></textarea>
+      </div>
+    </div>
+
+    <div class="pane">
+      <div class="map-header">
+        <span>
+          <strong>見取り図マップ</strong>
+          <span id="map-size-label">(600 × 600)</span>
+          <span class="map-status-note" id="map-source-note"></span>
+        </span>
+        <span>座標: <span id="cursor-pos">-</span></span>
+      </div>
+      <div class="canvas-container">
+        <canvas id="map-canvas" width="600" height="600"></canvas>
+      </div>
+      <div class="hint">
+        操作方法: 初回は「見取り図画像を選択」で画像を選び、必要に応じて画像パス（既定 <code>./maps/ファイル名</code>）を調整してJSON保存します。作成済みJSONを読み込むと <code>videoId</code> と <code>mapImage</code> が自動反映されます。
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let routeData = [
+      { time: 0.0,  x: 100, y: 500, angle: -90 },
+      { time: 5.0,  x: 100, y: 300, angle: -90 },
+      { time: 7.0,  x: 100, y: 300, angle: 0   },
+      { time: 15.0, x: 350, y: 300, angle: 0   }
+    ];
+
+    let currentMapPath = '';
+    let currentFileHandle = null;
+    let currentFileName = null;
+    let pendingVideoId = null;
+    let isPlayerReady = false;
+
+    let mapImage = null;
+    let player = null;
+    let isDragging = false;
+    let dragStart = null;
+    let dragCurrent = null;
+
+    const canvas = document.getElementById('map-canvas');
+    const ctx = canvas.getContext('2d');
+    const timeDisplay = document.getElementById('time-display');
+    const jsonIo = document.getElementById('json-io');
+    const recordModeChk = document.getElementById('record-mode-chk');
+    const showPointsChk = document.getElementById('show-points-chk');
+    const cursorPosLabel = document.getElementById('cursor-pos');
+    const mapSizeLabel = document.getElementById('map-size-label');
+    const mapSourceNote = document.getElementById('map-source-note');
+    const fileStatusLabel = document.getElementById('file-status-label');
+    const jsonFileInput = document.getElementById('json-file-input');
+    const ytInput = document.getElementById('yt-input');
+    const mapPathInput = document.getElementById('map-path-input');
+
+    function applyLoadedImageElement(img, labelText) {
+      mapImage = img;
+      const maxDim = 800;
+      let w = img.width;
+      let h = img.height;
+      if (w > maxDim || h > maxDim) {
+        const scale = maxDim / Math.max(w, h);
+        w = Math.round(w * scale);
+        h = Math.round(h * scale);
+      }
+      canvas.width = w;
+      canvas.height = h;
+      mapSizeLabel.textContent = `(${w} × ${h})`;
+      mapSourceNote.textContent = labelText ? `[${labelText}]` : '';
+    }
+
+    // パス文字列から見取り図画像を読み込む
+    function loadMapImageFromPath(pathStr, showErrorAlert = true) {
+      const cleanPath = (pathStr || '').trim();
+      currentMapPath = cleanPath;
+      mapPathInput.value = cleanPath;
+      if (!cleanPath) {
+        mapImage = null;
+        canvas.width = 600;
+        canvas.height = 600;
+        mapSizeLabel.textContent = '(600 × 600)';
+        mapSourceNote.textContent = '';
+        return;
+      }
+
+      const img = new Image();
+      img.onload = () => {
+        applyLoadedImageElement(img, cleanPath);
+      };
+      img.onerror = () => {
+        mapSourceNote.textContent = `[読込失敗: ${cleanPath}]`;
+        if (showErrorAlert) {
+          alert(`見取り図画像を読み込めませんでした: ${cleanPath}\nGitHubリポジトリ内の配置場所やパスを確認してください。`);
+        }
+      };
+      img.src = cleanPath;
+    }
+
+    // 初回選択：画面から画像ファイルを選び、リポジトリ想定パス（./maps/ファイル名）を設定
+    document.getElementById('map-image-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const suggestedPath = `./maps/${file.name}`;
+      currentMapPath = suggestedPath;
+      mapPathInput.value = suggestedPath;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          applyLoadedImageElement(img, `ローカル選択 → 保存パス: ${suggestedPath}`);
+          syncJsonTextarea();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // パス欄の編集・反映
+    mapPathInput.addEventListener('input', () => {
+      currentMapPath = mapPathInput.value.trim();
+      syncJsonTextarea();
+    });
+
+    document.getElementById('load-map-path-btn').addEventListener('click', () => {
+      loadMapImageFromPath(mapPathInput.value, true);
+      syncJsonTextarea();
+    });
+
+    function extractVideoId(input) {
+      const trimmed = (input || '').trim();
+      const regex = /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/))([a-zA-Z0-9_-]{11})/;
+      const match = trimmed.match(regex);
+      if (match) return match[1];
+      const cleanId = trimmed.replace(/[^a-zA-Z0-9_-]/g, '');
+      return cleanId || '';
+    }
+
+    function loadYouTubeVideo(videoId, updateInputField = true) {
+      const cleanId = extractVideoId(videoId);
+      if (!cleanId) return;
+      if (updateInputField) {
+        ytInput.value = cleanId;
+      }
+      if (!currentFileName) {
+        updateFileStatus();
+      }
+      if (isPlayerReady && player && typeof player.loadVideoById === 'function') {
+        try {
+          player.loadVideoById(cleanId);
+          pendingVideoId = null;
+        } catch (e) {}
+      } else {
+        pendingVideoId = cleanId;
+      }
+    }
+
+    function getDefaultJsonFileName() {
+      const videoId = extractVideoId(ytInput.value);
+      return videoId ? `maze_route_${videoId}.json` : 'maze_route.json';
+    }
+
+    function updateFileStatus() {
+      fileStatusLabel.textContent = currentFileName
+        ? `ファイル: ${currentFileName}`
+        : `ファイル: 未指定 (既定: ${getDefaultJsonFileName()})`;
+    }
+
+    ytInput.addEventListener('input', () => {
+      if (!currentFileName) {
+        updateFileStatus();
+      }
+      syncJsonTextarea();
+    });
+
+    function normalizeRouteArray(arr) {
+      return arr
+        .map(p => ({
+          time: Number(p.time) || 0,
+          x: Number(p.x) || 0,
+          y: Number(p.y) || 0,
+          angle: Number(p.angle) || 0
+        }))
+        .sort((a, b) => a.time - b.time);
+    }
+
+    function buildPayloadObject() {
+      return {
+        videoId: extractVideoId(ytInput.value),
+        mapImage: currentMapPath,
+        points: normalizeRouteArray(routeData)
+      };
+    }
+
+    function syncJsonTextarea() {
+      routeData = normalizeRouteArray(routeData);
+      jsonIo.value = JSON.stringify(buildPayloadObject(), null, 2);
+    }
+    syncJsonTextarea();
+    updateFileStatus();
+
+    // JSON文字列を解析して適用（videoId・mapImage・points）
+    function applyJsonString(jsonText, options = {}) {
+      const { autoLoadVideo = true, autoLoadMapImage = true } = options;
+      const parsed = JSON.parse(jsonText);
+      let nextPoints = [];
+      let nextVideoId = '';
+      let hasMapImageField = false;
+      let nextMapImage = '';
+
+      if (Array.isArray(parsed)) {
+        nextPoints = parsed;
+      } else if (parsed && typeof parsed === 'object') {
+        if (Array.isArray(parsed.points)) {
+          nextPoints = parsed.points;
+        } else if (Array.isArray(parsed.routeData)) {
+          nextPoints = parsed.routeData;
+        } else {
+          throw new Error('JSON内に "points" 配列が見つかりません。');
+        }
+        nextVideoId = extractVideoId(parsed.videoId || '');
+        if (typeof parsed.mapImage === 'string') {
+          hasMapImageField = true;
+          nextMapImage = parsed.mapImage.trim();
+        }
+      } else {
+        throw new Error('有効なJSONオブジェクトまたは配列を指定してください。');
+      }
+
+      routeData = normalizeRouteArray(nextPoints);
+
+      if (nextVideoId) {
+        ytInput.value = nextVideoId;
+        if (autoLoadVideo) {
+          loadYouTubeVideo(nextVideoId, false);
+        }
+      }
+
+      if (hasMapImageField) {
+        currentMapPath = nextMapImage;
+        mapPathInput.value = nextMapImage;
+        if (autoLoadMapImage && nextMapImage) {
+          loadMapImageFromPath(nextMapImage, true);
+        }
+      }
+
+      jsonIo.value = JSON.stringify(buildPayloadObject(), null, 2);
+      return jsonIo.value;
+    }
+
+    // JSONファイル読み込み
+    document.getElementById('open-json-btn').addEventListener('click', async () => {
+      if (window.showOpenFilePicker) {
+        try {
+          const [handle] = await window.showOpenFilePicker({
+            types: [{
+              description: 'JSON ファイル',
+              accept: { 'application/json': ['.json'] }
+            }],
+            multiple: false
+          });
+          const file = await handle.getFile();
+          const text = await file.text();
+          currentFileHandle = handle;
+          currentFileName = file.name;
+          applyJsonString(text, { autoLoadVideo: true, autoLoadMapImage: true });
+          updateFileStatus();
+        } catch (err) {
+          if (err.name !== 'AbortError') {
+            alert('JSON読み込みエラー: ' + err.message);
+          }
+        }
+      } else {
+        jsonFileInput.value = '';
+        jsonFileInput.click();
+      }
+    });
+
+    jsonFileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          currentFileHandle = null;
+          currentFileName = file.name;
+          applyJsonString(ev.target.result, { autoLoadVideo: true, autoLoadMapImage: true });
+          updateFileStatus();
+        } catch (err) {
+          alert('JSON解析エラー: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    async function writeToFileHandle(handle, content) {
+      const writable = await handle.createWritable();
+      await writable.write(content);
+      await writable.close();
+    }
+
+    function downloadFallback(content, filename) {
+      const blob = new Blob([content], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // 上書き保存
+    document.getElementById('overwrite-json-btn').addEventListener('click', async () => {
+      let content;
+      try {
+        content = applyJsonString(jsonIo.value, { autoLoadVideo: false, autoLoadMapImage: false });
+      } catch (err) {
+        alert('保存前にJSONを確認してください: ' + err.message);
+        return;
+      }
+
+      const suggested = currentFileName || getDefaultJsonFileName();
+
+      if (currentFileHandle && typeof currentFileHandle.createWritable === 'function') {
+        try {
+          await writeToFileHandle(currentFileHandle, content);
+          alert(`「${currentFileName}」に上書き保存しました。`);
+        } catch (err) {
+          if (err.name !== 'AbortError') {
+            alert('上書き保存に失敗しました: ' + err.message);
+          }
+        }
+      } else {
+        if (window.showSaveFilePicker) {
+          try {
+            const handle = await window.showSaveFilePicker({
+              suggestedName: suggested,
+              types: [{
+                description: 'JSON ファイル',
+                accept: { 'application/json': ['.json'] }
+              }]
+            });
+            await writeToFileHandle(handle, content);
+            currentFileHandle = handle;
+            const f = await handle.getFile();
+            currentFileName = f.name;
+            updateFileStatus();
+            alert(`「${currentFileName}」として保存しました。次回からは上書き保存できます。`);
+          } catch (err) {
+            if (err.name !== 'AbortError') {
+              alert('保存エラー: ' + err.message);
+            }
+          }
+        } else {
+          currentFileName = suggested;
+          updateFileStatus();
+          downloadFallback(content, suggested);
+        }
+      }
+    });
+
+    // 名前を付けて保存
+    document.getElementById('save-as-json-btn').addEventListener('click', async () => {
+      let content;
+      try {
+        content = applyJsonString(jsonIo.value, { autoLoadVideo: false, autoLoadMapImage: false });
+      } catch (err) {
+        alert('保存前にJSONを確認してください: ' + err.message);
+        return;
+      }
+
+      const suggested = getDefaultJsonFileName();
+
+      if (window.showSaveFilePicker) {
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: suggested,
+            types: [{
+              description: 'JSON ファイル',
+              accept: { 'application/json': ['.json'] }
+            }]
+          });
+          await writeToFileHandle(handle, content);
+          currentFileHandle = handle;
+          const f = await handle.getFile();
+          currentFileName = f.name;
+          updateFileStatus();
+          alert(`「${currentFileName}」を保存しました。`);
+        } catch (err) {
+          if (err.name !== 'AbortError') {
+            alert('保存エラー: ' + err.message);
+          }
+        }
+      } else {
+        const nameInput = prompt('保存するファイル名を入力してください:', suggested);
+        if (!nameInput) return;
+        const safeName = nameInput.endsWith('.json') ? nameInput : `${nameInput}.json`;
+        currentFileName = safeName;
+        updateFileStatus();
+        downloadFallback(content, safeName);
+      }
+    });
+
+    const tag = document.createElement('script');
+    tag.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(tag);
+
+    window.onYouTubeIframeAPIReady = function() {
+      player = new YT.Player('player', {
+        width: '100%',
+        height: '100%',
+        videoId: extractVideoId(ytInput.value),
+        playerVars: { playsinline: 1, rel: 0 },
+        events: {
+          onReady: () => {
+            isPlayerReady = true;
+            if (pendingVideoId) {
+              loadYouTubeVideo(pendingVideoId, false);
+            }
+          }
+        }
+      });
+    };
+
+    document.getElementById('load-yt-btn').addEventListener('click', () => {
+      loadYouTubeVideo(ytInput.value, true);
+      syncJsonTextarea();
+    });
+
+    document.getElementById('play-pause-btn').addEventListener('click', () => {
+      if (!player || typeof player.getPlayerState !== 'function') return;
+      try {
+        if (player.getPlayerState() === YT.PlayerState.PLAYING) {
+          player.pauseVideo();
+        } else {
+          player.playVideo();
+        }
+      } catch (e) {}
+    });
+    document.getElementById('step-back-btn').addEventListener('click', () => {
+      if (player && typeof player.getCurrentTime === 'function') {
+        try { player.seekTo(Math.max(0, player.getCurrentTime() - 0.5), true); } catch (e) {}
+      }
+    });
+    document.getElementById('step-fwd-btn').addEventListener('click', () => {
+      if (player && typeof player.getCurrentTime === 'function') {
+        try { player.seekTo(player.getCurrentTime() + 0.5, true); } catch (e) {}
+      }
+    });
+
+    function getCanvasCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      return {
+        x: Math.round((e.clientX - rect.left) * scaleX),
+        y: Math.round((e.clientY - rect.top) * scaleY)
+      };
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      const pos = getCanvasCoords(e);
+      cursorPosLabel.textContent = `x: ${pos.x}, y: ${pos.y}`;
+      if (isDragging) dragCurrent = pos;
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (!recordModeChk.checked) return;
+      isDragging = true;
+      dragStart = getCanvasCoords(e);
+      dragCurrent = drag
