@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>YouTube探索動画 × 見取り図 同期＆マッピング作成ツール</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: #141414;
+      color: #eee;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    /* 上部コントロールバー */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      padding: 8px 14px;
+      background: #202020;
+      border-bottom: 1px solid #333;
+      font-size: 13px;
+    }
+    header input[type="text"] {
+      padding: 4px 8px;
+      background: #2c2c2c;
+      border: 1px solid #444;
+      color: #fff;
+      border-radius: 4px;
+      width: 220px;
+    }
+    button {
+      padding: 5px 10px;
+      background: #333;
+      border: 1px solid #555;
+      color: #fff;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    button:hover { background: #444; }
+    button.primary { background: #0066cc; border-color: #0077ee; }
+    button.primary:hover { background: #0077ee; }
+    button.danger { background: #882222; border-color: #aa3333; }
+    button.danger:hover { background: #aa3333; }
+    label.file-btn {
+      padding: 5px 10px;
+      background: #2d4a3e;
+      border: 1px solid #3e6b58;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    label.file-btn:hover { background: #385c4d; }
+
+    /* メイン2分割エリア */
+    main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+    .pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      border-right: 1px solid #333;
+      overflow: hidden;
+    }
+    .pane:last-child { border-right: none; }
+
+    /* 左ペイン：YouTubeプレイヤー + データ管理 */
+    #player-wrapper {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border: 1px solid #333;
+    }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 8px 0;
+      font-size: 13px;
+      color: #bbb;
+    }
+    .time-badge {
+      font-family: monospace;
+      font-size: 15px;
+      color: #00d4ff;
+      font-weight: bold;
+    }
+
+    /* JSON・キーフレーム管理パネル */
+    .data-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 120px;
+    }
+    .data-toolbar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    textarea#json-io {
+      flex: 1;
+      width: 100%;
+      background: #1a1a1a;
+      color: #9cdcfe;
+      border: 1px solid #333;
+      border-radius: 4px;
+      padding: 8px;
+      font-family: monospace;
+      font-size: 12px;
+      resize: none;
+    }
+
+    /* 右ペイン：見取り図キャンバス */
+    .map-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .canvas-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0d0d0d;
+      border: 1px solid #333;
+      overflow: auto;
+      position: relative;
+    }
+    canvas#map-canvas {
+      cursor: crosshair;
+      box-shadow: 0 0 12px rgba(0,0,0,0.6);
+    }
+    .hint {
+      margin-top: 6px;
+      font-size: 12px;
+      color: #999;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <strong>YouTube URL/ID:</strong>
+      <input type="text" id="yt-input" value="M7lc1UVf-VE" placeholder="YouTubeのURLまたはID">
+      <button class="primary" id="load-yt-btn">動画読込</button>
+    </div>
+    <div>
+      <label class="file-btn">
+        見取り図画像を選択
+        <input type="file" id="map-image-input" accept="image/*" hidden>
+      </label>
+    </div>
+    <div style="margin-left:auto; display:flex; gap:10px; align-items:center;">
+      <label><input type="checkbox" id="record-mode-chk" checked> クリックで座標記録</label>
+      <label><input type="checkbox" id="show-points-chk" checked> 記録点を表示</label>
+    </div>
+  </header>
+
+  <main>
+    <!-- 左半分：YouTube + ルートJSONエディタ -->
+    <div class="pane">
+      <div id="player-wrapper">
+        <div id="player"></div>
+      </div>
+
+      <div class="status-bar">
+        <div>再生時間: <span class="time-badge" id="time-display">0.00</span> 秒</div>
+        <div>
+          <button id="step-back-btn">-0.5秒</button>
+          <button id="play-pause-btn">再生 / 一時停止</button>
+          <button id="step-fwd-btn">+0.5秒</button>
+        </div>
+      </div>
+
+      <div class="data-panel">
+        <div class="data-toolbar">
+          <strong>座標データ (JSON):</strong>
+          <button id="apply-json-btn">JSON反映</button>
+          <button id="copy-json-btn">コピー</button>
+          <button id="download-json-btn">保存(.json)</button>
+          <button class="danger" id="undo-point-btn">1つ戻る</button>
+          <button class="danger" id="clear-points-btn">全消去</button>
+        </div>
+        <textarea id="json-io" spellcheck="false"></textarea>
+      </div>
+    </div>
+
+    <!-- 右半分：見取り図キャンバス -->
+    <div class="pane">
+      <div class="map-header">
+        <span><strong>見取り図マップ</strong> <span id="map-size-label">(600 × 600)</span></span>
+        <span>座標: <span id="cursor-pos">-</span></span>
+      </div>
+      <div class="canvas-container">
+        <canvas id="map-canvas" width="600" height="600"></canvas>
+      </div>
+      <div class="hint">
+        操作方法: 「クリックで座標記録」ONの状態でマップをクリックすると現在の再生秒数と座標を追加します。ドラッグして離すと向いている方向（角度）も指定できます。
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // 初期サンプルデータ
+    let routeData = [
+      { time: 0.0,  x: 100, y: 500, angle: -90 },
+      { time: 5.0,  x: 100, y: 300, angle: -90 },
+      { time: 7.0,  x: 100, y: 300, angle: 0   },
+      { time: 15.0, x: 350, y: 300, angle: 0   }
+    ];
+
+    let mapImage = null;
+    let player = null;
+    let isDragging = false;
+    let dragStart = null;
+    let dragCurrent = null;
+
+    const canvas = document.getElementById('map-canvas');
+    const ctx = canvas.getContext('2d');
+    const timeDisplay = document.getElementById('time-display');
+    const jsonIo = document.getElementById('json-io');
+    const recordModeChk = document.getElementById('record-mode-chk');
+    const showPointsChk = document.getElementById('show-points-chk');
+    const cursorPosLabel = document.getElementById('cursor-pos');
+    const mapSizeLabel = document.getElementById('map-size-label');
+
+    // JSONテキストエリアの更新
+    function syncJsonTextarea() {
+      routeData = routeData
+        .map(p => ({
+          time: Number(p.time) || 0,
+          x: Number(p.x) || 0,
+          y: Number(p.y) || 0,
+          angle: Number(p.angle) || 0
+        }))
+        .sort((a, b) => a.time - b.time);
+      jsonIo.value = JSON.stringify(routeData, null, 2);
+    }
+    syncJsonTextarea();
+
+    // YouTube URLまたはIDから動画IDを抽出
+    function extractVideoId(input) {
+      const trimmed = input.trim();
+      const regex = /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/))([a-zA-Z0-9_-]{11})/;
+      const match = trimmed.match(regex);
+      return match ? match[1] : trimmed;
+    }
+
+    // YouTube IFrame API 読み込み
+    const tag = document.createElement('script');
+    tag.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(tag);
+
+    window.onYouTubeIframeAPIReady = function() {
+      player = new YT.Player('player', {
+        width: '100%',
+        height: '100%',
+        videoId: extractVideoId(document.getElementById('yt-input').value),
+        playerVars: { playsinline: 1, rel: 0 },
+        events: {
+          onReady: () => {}
+        }
+      });
+    };
+
+    // 動画読み込みボタン
+    document.getElementById('load-yt-btn').addEventListener('click', () => {
+      const videoId = extractVideoId(document.getElementById('yt-input').value);
+      if (player && typeof player.loadVideoById === 'function' && videoId) {
+        try {
+          player.loadVideoById(videoId);
+        } catch (e) {
+          // 読み込みエラー時も描画ループは継続
+        }
+      }
+    });
+
+    // 再生制御ボタン
+    document.getElementById('play-pause-btn').addEventListener('click', () => {
+      if (!player || typeof player.getPlayerState !== 'function') return;
+      try {
+        if (player.getPlayerState() === YT.PlayerState.PLAYING) {
+          player.pauseVideo();
+        } else {
+          player.playVideo();
+        }
+      } catch (e) {}
+    });
+    document.getElementById('step-back-btn').addEventListener('click', () => {
+      if (player && typeof player.getCurrentTime === 'function') {
+        try {
+          player.seekTo(Math.max(0, player.getCurrentTime() - 0.5), true);
+        } catch (e) {}
+      }
+    });
+    document.getElementById('step-fwd-btn').addEventListener('click', () => {
+      if (player && typeof player.getCurrentTime === 'function') {
+        try {
+          player.seekTo(player.getCurrentTime() + 0.5, true);
+        } catch (e) {}
+      }
+    });
+
+    // 見取り図画像の読み込み
+    document.getElementById('map-image-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          mapImage = img;
+          const maxDim = 800;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            const scale = maxDim / Math.max(w, h);
+            w = Math.round(w * scale);
+            h = Math.round(h * scale);
+          }
+          canvas.width = w;
+          canvas.height = h;
+          mapSizeLabel.textContent = `(${w} × ${h})`;
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // Canvas上のマウス座標取得
+    function getCanvasCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      return {
+        x: Math.round((e.clientX - rect.left) * scaleX),
+        y: Math.round((e.clientY - rect.top) * scaleY)
+      };
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      const pos = getCanvasCoords(e);
+      cursorPosLabel.textContent = `x: ${pos.x}, y: ${pos.y}`;
+      if (isDragging) {
+        dragCurrent = pos;
+      }
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (!recordModeChk.checked) return;
+      isDragging = true;
+      dragStart = getCanvasCoords(e);
+      dragCurrent = dragStart;
+    });
+
+    function finishDrag(e) {
+      if (!isDragging || !recordModeChk.checked) return;
+      isDragging = false;
+      const endPos = e ? getCanvasCoords(e) : (dragCurrent || dragStart);
+      let currentTime = 0;
+      try {
+        if (player && typeof player.getCurrentTime === 'function') {
+          const t = player.getCurrentTime();
+          if (typeof t === 'number' && !Number.isNaN(t)) {
+            currentTime = Number(t.toFixed(2));
+          }
+        }
+      } catch (err) {
+        currentTime = 0;
+      }
+
+      const dx = endPos.x - dragStart.x;
+      const dy = endPos.y - dragStart.y;
+      let angle = -90;
+
+      if (Math.hypot(dx, dy) >= 5) {
+        angle = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
+      } else if (routeData.length > 0) {
+        const prev = routeData[routeData.length - 1];
+        const pdx = dragStart.x - prev.x;
+        const pdy = dragStart.y - prev.y;
+        if (Math.hypot(pdx, pdy) >= 2) {
+          angle = Math.round((Math.atan2(pdy, pdx) * 180) / Math.PI);
+        } else {
+          angle = prev.angle;
+        }
+      }
+
+      const existingIdx = routeData.findIndex(p => Math.abs(p.time - currentTime) < 0.05);
+      const newPoint = { time: currentTime, x: dragStart.x, y: dragStart.y, angle: angle };
+      if (existingIdx >= 0) {
+        routeData[existingIdx] = newPoint;
+      } else {
+        routeData.push(newPoint);
+      }
+
+      syncJsonTextarea();
+      dragStart = null;
+      dragCurrent = null;
+    }
+
+    canvas.addEventListener('mouseup', finishDrag);
+    window.addEventListener('mouseup', (e) => {
+      if (isDragging) finishDrag(e);
+    });
+
+    // JSON操作ボタン
+    document.getElementById('apply-json-btn').addEventListener('click', () => {
+      try {
+        const parsed = JSON.parse(jsonIo.value);
+        if (Array.isArray(parsed)) {
+          routeData = parsed;
+          syncJsonTextarea();
+        } else {
+          alert('配列形式のJSONを入力してください。');
+        }
+      } catch (err) {
+        alert('JSONの構文エラー: ' + err.message);
+      }
+    });
+
+    document.getElementById('copy-json-btn').addEventListener('click', () => {
+      navigator.clipboard.writeText(jsonIo.value);
+    });
+
+    document.getElementById('download-json-btn').addEventListener('click', () => {
+      const blob = new Blob([jsonIo.value], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'maze_route.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('undo-point-btn').addEventListener('click', () => {
+      routeData.pop();
+      syncJsonTextarea();
+    });
+
+    document.getElementById('clear-points-btn').addEventListener('click', () => {
+      if (confirm('記録した座標データをすべて消去しますか？')) {
+        routeData = [];
+        syncJsonTextarea();
+      }
+    });
+
+    // 角度の最短経路補間
+    function interpolateAngle(a1, a2, t) {
+      let diff = ((a2 - a1 + 540) % 360) - 180;
+      return a1 + diff * t;
+    }
+
+    // 再生時間に応じた位置・向きの補間計算
+    function getInterpolatedPose(t) {
+      if (routeData.length === 0) return null;
+      if (t <= routeData[0].time) return routeData[0];
+      const last = routeData[routeData.length - 1];
+      if (t >= last.time) return last;
+
+      for (let i = 0; i < routeData.length - 1; i++) {
+        const a = routeData[i];
+        const b = routeData[i + 1];
+        if (t >= a.time && t <= b.time) {
+          const span = b.time - a.time;
+          const ratio = span > 0 ? (t - a.time) / span : 0;
+          return {
+            x: a.x + (b.x - a.x) * ratio,
+            y: a.y + (b.y - a.y) * ratio,
+            angle: interpolateAngle(a.angle, b.angle, ratio)
+          };
+        }
+      }
+      return last;
+    }
+
+    // 見取り図・記録点・現在位置の描画
+    function drawMap(currentTime, pose) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 1. 背景（画像またはグリッド）
+      if (mapImage) {
+        ctx.drawImage(mapImage, 0, 0, canvas.width, canvas.height);
+      } else {
+        ctx.fillStyle = '#1c1c1c';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = '#2a2a2a';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < canvas.width; x += 40) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+        }
+        for (let y = 0; y < canvas.height; y += 40) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+        }
+      }
+
+      // 2. 記録した全座標の常時表示（再生時間に関係なく表示）
+      if (showPointsChk.checked && routeData.length > 0) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(routeData[0].x, routeData[0].y);
+        for (let i = 1; i < routeData.length; i++) {
+          ctx.lineTo(routeData[i].x, routeData[i].y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        routeData.forEach((pt, idx) => {
+          ctx.fillStyle = '#00d4ff';
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#fff';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.fillText(String(idx + 1), pt.x + 7, pt.y - 6);
+        });
+      }
+
+      // 3. 踏破済み軌跡と現在位置マーカー
+      if (pose && routeData.length > 0) {
+        ctx.strokeStyle = '#00d4ff';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(routeData[0].x, routeData[0].y);
+        for (const pt of routeData) {
+          if (pt.time <= currentTime) {
+            ctx.lineTo(pt.x, pt.y);
+          } else {
+            break;
+          }
+        }
+        ctx.lineTo(pose.x, pose.y);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(pose.x, pose.y);
+        ctx.rotate((pose.angle * Math.PI) / 180);
+
+        ctx.fillStyle = 'rgba(255, 215, 0, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, 48, -Math.PI / 5, Math.PI / 5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ff3b30';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4. ドラッグ中の方向プレビュー線
+      if (isDragging && dragStart && dragCurrent) {
+        ctx.strokeStyle = '#ffcc00';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(dragStart.x, dragStart.y);
+        ctx.lineTo(dragCurrent.x, dragCurrent.y);
+        ctx.stroke();
+      }
+    }
+
+    // 独立した描画ループ（YouTubeプレイヤー状態と切り離し）
+    function updateLoop() {
+      let currentTime = 0;
+      try {
+        if (player && typeof player.getCurrentTime === 'function') {
+          const t = player.getCurrentTime();
+          if (typeof t === 'number' && !Number.isNaN(t)) {
+            currentTime = t;
+          }
+        }
+      } catch (e) {
+        // プレイヤー側の例外で描画ループが停止しないようにする
+      }
+
+      timeDisplay.textContent = currentTime.toFixed(2);
+      const pose = getInterpolatedPose(currentTime);
+      drawMap(currentTime, pose);
+      requestAnimationFrame(updateLoop);
+    }
+
+    // ページ読み込み直後から描画ループを開始
+    requestAnimationFrame(updateLoop);
+  </script>
+</body>
+</html>
