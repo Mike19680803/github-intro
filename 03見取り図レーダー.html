@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>YouTube探索動画 × 見取り図 同期＆マッピング作成ツール</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: #141414;
+      color: #eee;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      padding: 8px 14px;
+      background: #202020;
+      border-bottom: 1px solid #333;
+      font-size: 13px;
+    }
+    header input[type="text"] {
+      padding: 4px 8px;
+      background: #2c2c2c;
+      border: 1px solid #444;
+      color: #fff;
+      border-radius: 4px;
+    }
+    #yt-input { width: 190px; }
+    #map-path-input { width: 180px; }
+    button {
+      padding: 5px 10px;
+      background: #333;
+      border: 1px solid #555;
+      color: #fff;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    button:hover { background: #444; }
+    button.primary { background: #0066cc; border-color: #0077ee; }
+    button.primary:hover { background: #0077ee; }
+    button.map-pick-btn { background: #2d4a3e; border-color: #3e6b58; }
+    button.map-pick-btn:hover { background: #385c4d; }
+    button.save-btn { background: #1e5f3b; border-color: #2c8252; }
+    button.save-btn:hover { background: #26784b; }
+    button.danger { background: #882222; border-color: #aa3333; }
+    button.danger:hover { background: #aa3333; }
+
+    main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+    .pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      border-right: 1px solid #333;
+      overflow: hidden;
+    }
+    .pane:last-child { border-right: none; }
+
+    #player-wrapper {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border: 1px solid #333;
+    }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 8px 0;
+      font-size: 13px;
+      color: #bbb;
+    }
+    .time-badge {
+      font-family: monospace;
+      font-size: 15px;
+      color: #00d4ff;
+      font-weight: bold;
+    }
+
+    .data-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 120px;
+    }
+    .data-toolbar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .file-status {
+      font-size: 12px;
+      color: #9cdcfe;
+      margin-left: 4px;
+    }
+    textarea#json-io {
+      flex: 1;
+      width: 100%;
+      background: #1a1a1a;
+      color: #9cdcfe;
+      border: 1px solid #333;
+      border-radius: 4px;
+      padding: 8px;
+      font-family: monospace;
+      font-size: 12px;
+      resize: none;
+    }
+
+    .map-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 13px;
+      gap: 8px;
+    }
+    .map-status-note {
+      font-size: 12px;
+      color: #aaa;
+    }
+    .canvas-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0d0d0d;
+      border: 1px solid #333;
+      overflow: auto;
+      position: relative;
+    }
+    canvas#map-canvas {
+      cursor: crosshair;
+      box-shadow: 0 0 12px rgba(0,0,0,0.6);
+    }
+    .hint {
+      margin-top: 6px;
+      font-size: 12px;
+      color: #999;
+    }
+    .hidden-input {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <strong>YouTube URL/ID:</strong>
+      <input type="text" id="yt-input" value="M7lc1UVf-VE" placeholder="YouTubeのURLまたはID">
+      <button type="button" class="primary" id="load-yt-btn">動画読込</button>
+    </div>
+    <div>
+      <button type="button" class="map-pick-btn" id="pick-map-btn">見取り図画像を選択</button>
+      <input type="file" id="map-image-input" accept="image/*" class="hidden-input">
+      <strong>画像パス:</strong>
+      <input type="text" id="map-path-input" value="" placeholder="例: ./maps/floor1.png">
+      <button type="button" id="load-map-path-btn">パス読込</button>
+    </div>
+    <div style="margin-left:auto; display:flex; gap:10px; align-items:center;">
+      <label><input type="checkbox" id="record-mode-chk" checked> クリックで座標記録</label>
+      <label><input type="checkbox" id="show-points-chk" checked> 記録点を表示</label>
+    </div>
+  </header>
+
+  <main>
+    <div class="pane">
+      <div id="player-wrapper">
+        <div id="player"></div>
+      </div>
+
+      <div class="status-bar">
+        <div>再生時間: <span class="time-badge" id="time-display">0.00</span> 秒</div>
+        <div>
+          <button type="button" id="step-back-btn">-0.5秒</button>
+          <button type="button" id="play-pause-btn">再生 / 一時停止</button>
+          <button type="button" id="step-fwd-btn">+0.5秒</button>
+        </div>
+      </div>
+
+      <div class="data-panel">
+        <div class="data-toolbar">
+          <strong>ルートJSON:</strong>
+          <button type="button" id="open-json-btn">JSON読込</button>
+          <input type="file" id="json-file-input" accept=".json,application/json" class="hidden-input">
+          <button type="button" class="save-btn" id="overwrite-json-btn">上書き保存</button>
+          <button type="button" class="save-btn" id="save-as-json-btn">名前を付けて保存</button>
+          <button type="button" id="apply-json-btn">JSON反映</button>
+          <button type="button" id="copy-json-btn">コピー</button>
+          <button type="button" class="danger" id="undo-point-btn">1つ戻る</button>
+          <button type="button" class="danger" id="clear-points-btn">全消去</button>
+          <span class="file-status" id="file-status-label">ファイル: 未指定</span>
+        </div>
+        <textarea id="json-io" spellcheck="false"></textarea>
+      </div>
+    </div>
+
+    <div class="pane">
+      <div class="map-header">
+        <span>
+          <strong>見取り図マップ</strong>
+          <span id="map-size-label">(600 × 600)</span>
+          <span class="map-status-note" id="map-source-note"></span>
+        </span>
+        <span>座標: <span id="cursor-pos">-</span></span>
+      </div>
+      <div class="canvas-container">
+        <canvas id="map-canvas" width="600" height="600"></canvas>
+      </div>
+      <div class="hint">
+        操作方法: 初回は「見取り図画像を選択」で画像を選び、必要に応じて画像パス（既定 <code>./maps/ファイル名</code>）を調整してJSON保存します。作成済みJSONを読み込むと <code>videoId</code> と <code>mapImage</code> が自動反映されます。
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function() {
+      let routeData = [
+        { time: 0.0,  x: 100, y: 500, angle: -90 },
+        { time: 5.0,  x: 100, y: 300, angle: -90 },
+        { time: 7.0,  x: 100, y: 300, angle: 0   },
+        { time: 15.0, x: 350, y: 300, angle: 0   }
+      ];
+
+      let currentMapPath = '';
+      let currentFileHandle = null;
+      let currentFileName = null;
+      let pendingVideoId = null;
+      let isPlayerReady = false;
+
+      let mapImage = null;
+      let player = null;
+      let isDragging = false;
+      let dragStart = null;
+      let dragCurrent = null;
+
+      const canvas = document.getElementById('map-canvas');
+      const ctx = canvas.getContext('2d');
+      const timeDisplay = document.getElementById('time-display');
+      const jsonIo = document.getElementById('json-io');
+      const recordModeChk = document.getElementById('record-mode-chk');
+      const showPointsChk = document.getElementById('show-points-chk');
+      const cursorPosLabel = document.getElementById('cursor-pos');
+      const mapSizeLabel = document.getElementById('map-size-label');
+      const mapSourceNote = document.getElementById('map-source-note');
+      const fileStatusLabel = document.getElementById('file-status-label');
+      const mapImageInput = document.getElementById('map-image-input');
+      const jsonFileInput = document.getElementById('json-file-input');
+      const ytInput = document.getElementById('yt-input');
+      const mapPathInput = document.getElementById('map-path-input');
+
+      function extractVideoId(input) {
+        const trimmed = (input || '').trim();
+        const match = trimmed.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/))([a-zA-Z0-9_-]{11})/);
+        if (match) return match[1];
+        return trimmed.replace(/[^a-zA-Z0-9_-]/g, '');
+      }
+
+      function getDefaultJsonFileName() {
+        const videoId = extractVideoId(ytInput.value);
+        return videoId ? 'maze_route_' + videoId + '.json' : 'maze_route.json';
+      }
+
+      function updateFileStatus() {
+        fileStatusLabel.textContent = currentFileName
+          ? 'ファイル: ' + currentFileName
+          : 'ファイル: 未指定 (既定: ' + getDefaultJsonFileName() + ')';
+      }
+
+      function normalizeRouteArray(arr) {
+        return arr
+          .map(function(p) {
+            return {
+              time: Number(p.time) || 0,
+              x: Number(p.x) || 0,
+              y: Number(p.y) || 0,
+              angle: Number(p.angle) || 0
+            };
+          })
+          .sort(function(a, b) {
+            return a.time - b.time;
+          });
+      }
+
+      function buildPayloadObject() {
+        return {
+          videoId: extractVideoId(ytInput.value),
+          mapImage: currentMapPath,
+          points: normalizeRouteArray(routeData)
+        };
+      }
+
+      function syncJsonTextarea() {
+        routeData = normalizeRouteArray(routeData);
+        jsonIo.value = JSON.stringify(buildPayloadObject(), null, 2);
+      }
+
+      function applyLoadedImageElement(img, labelText) {
+        mapImage = img;
+        const maxDim = 800;
+        let w = img.width || 600;
+        let h = img.height || 600;
+        if (w > maxDim || h > maxDim) {
+          const scale = maxDim / Math.max(w, h);
+          w = Math.round(w * scale);
+          h = Math.round(h * scale);
+        }
+        canvas.width = w;
+        canvas.height = h;
+        mapSizeLabel.textContent = '(' + w + ' × ' + h + ')';
+        mapSourceNote.textContent = labelText ? '[' + labelText + ']' : '';
+      }
+
+      function loadMapImageFromPath(pathStr, showErrorAlert) {
+        const cleanPath = (pathStr || '').trim();
+        currentMapPath = cleanPath;
+        mapPathInput.value = cleanPath;
+        if (!cleanPath) {
+          mapImage = null;
+          canvas.width = 600;
+          canvas.height = 600;
+          mapSizeLabel.textContent = '(600 × 600)';
+          mapSourceNote.textContent = '';
+          return;
+        }
+
+        const img = new Image();
+        img.onload = function() {
+          applyLoadedImageElement(img, cleanPath);
+        };
+        img.onerror = function() {
+          mapSourceNote.textContent = '[読込失敗: ' + cleanPath + ']';
+          if (showErrorAlert) {
+            alert('見取り図画像を読み込めませんでした: ' + cleanPath);
+          }
+        };
+        img.src = cleanPath;
+      }
+
+      function loadYouTubeVideo(videoId, updateInputField) {
+        const cleanId = extractVideoId(videoId);
+        if (!cleanId) return;
+        if (updateInputField) {
+          ytInput.value = cleanId;
+        }
+        if (!currentFileName) {
+          updateFileStatus();
+        }
+        if (isPlayerReady && player && typeof player.loadVideoById === 'function') {
+          try {
+            player.loadVideoById(cleanId);
+            pendingVideoId = null;
+          } catch (e) {}
+        } else {
+          pendingVideoId = cleanId;
+        }
+      }
+
+      function applyJsonString(jsonText, options) {
+        const opts = options || {};
+        const autoLoadVideo = opts.autoLoadVideo !== false;
+        const autoLoadMapImage = opts.autoLoadMapImage !== false;
+
+        const parsed = JSON.parse(jsonText);
+        let nextPoints = [];
+        let nextVideoId = '';
+        let hasMapImageField = false;
+        let nextMapImage = '';
+
+        if (Array.isArray(parsed)) {
+          nextPoints = parsed;
+        } else if (parsed && typeof parsed === 'object') {
+          if (Array.isArray(parsed.points)) {
+            nextPoints = parsed.points;
+          } else if (Array.isArray(parsed.routeData)) {
+            nextPoints = parsed.routeData;
+          } else {
+            throw new Error('JSON内に "points" 配列が見つかりません。');
+          }
+          nextVideoId = extractVideoId(parsed.videoId || '');
+          if (typeof parsed.mapImage === 'string') {
+            hasMapImageField = true;
+            nextMapImage = parsed.mapImage.trim();
+          }
+        } else {
+          throw new Error('有効なJSONオブジェクトまたは配列を指定してください。');
+        }
+
+        routeData = normalizeRouteArray(nextPoints);
+
+        if (nextVideoId) {
+          ytInput.value = nextVideoId;
+          if (autoLoadVideo) {
+            loadYouTubeVideo(nextVideoId, false);
+          }
+        }
+
+        if (hasMapImageField) {
+          currentMapPath = nextMapImage;
+          mapPathInput.value = nextMapImage;
+          if (autoLoadMapImage && nextMapImage) {
+            loadMapImageFromPath(nextMapImage, true);
+          }
+        }
+
+        jsonIo.value = JSON.stringify(buildPayloadObject(), null, 2);
+        return jsonIo.value;
+      }
+
+      function writeToFileHandle(handle, content) {
+        return handle.createWritable().then(function(writable) {
+          return writable.write(content).then(function() {
+            return writable.close();
+          });
+        });
+      }
+
+      function downloadFallback(content, filename) {
+        const blob = new Blob([content], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+      }
+
+      function saveJson(isOverwrite) {
+        let content;
+        try {
+          content = applyJsonString(jsonIo.value, { autoLoadVideo: false, autoLoadMapImage: false });
+        } catch (err) {
+          alert('保存前にJSONを確認してください: ' + err.message);
+          return;
+        }
+
+        const suggested = isOverwrite
+          ? (currentFileName || getDefaultJsonFileName())
+          : getDefaultJsonFileName();
+
+        if (isOverwrite && currentFileHandle && typeof currentFileHandle.createWritable === 'function') {
+          writeToFileHandle(currentFileHandle, content)
+            .then(function() {
+              alert('「' + currentFileName + '」に上書き保存しました。');
+            })
+            .catch(function(err) {
+              if (err && err.name !== 'AbortError') {
+                alert('上書き保存に失敗しました: ' + err.message);
+              }
+            });
+          return;
+        }
+
+        if (typeof window.showSaveFilePicker === 'function') {
+          window.showSaveFilePicker({
+            suggestedName: suggested,
+            types: [{
+              description: 'JSON ファイル',
+              accept: { 'application/json': ['.json'] }
+            }]
+          })
+          .then(function(handle) {
+            return writeToFileHandle(handle, content).then(function() {
+              return handle.getFile().then(function(f) {
+                currentFileHandle = handle;
+                currentFileName = f.name;
+                updateFileStatus();
+                alert('「' + currentFileName + '」を保存しました。');
+              });
+            });
+          })
+          .catch(function(err) {
+            if (err && err.name !== 'AbortError') {
+              alert('保存エラー: ' + err.message);
+            }
+          });
+        } else {
+          const nameInput = prompt('保存するファイル名を入力してください:', suggested);
+          if (!nameInput) return;
+          const safeName = nameInput.endsWith('.json') ? nameInput : (nameInput + '.json');
+          currentFileName = safeName;
+          updateFileStatus();
+          downloadFallback(content, safeName);
+        }
+      }
+
+      // YouTubeボタン・入力
+      document.getElementById('load-yt-btn').addEventListener('click', function() {
+        loadYouTubeVideo(ytInput.value, true);
+        syncJsonTextarea();
+      });
+
+      ytInput.addEventListener('input', function() {
+        if (!currentFileName) {
+          updateFileStatus();
+        }
+        syncJsonTextarea();
+      });
+
+      // 見取り図画像選択・パス読込
+      document.getElementById('pick-map-btn').addEventListener('click', function() {
+        mapImageInput.value = '';
+        mapImageInput.click();
+      });
+
+      mapImageInput.addEventListener('change', function(e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const suggestedPath = './maps/' + file.name;
+        currentMapPath = suggestedPath;
+        mapPathInput.value = suggestedPath;
+
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+          const img = new Image();
+          img.onload = function() {
+            applyLoadedImageElement(img, 'ローカル選択 → 保存パス: ' + suggestedPath);
+            syncJsonTextarea();
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      mapPathInput.addEventListener('input', function() {
+        currentMapPath = mapPathInput.value.trim();
+        syncJsonTextarea();
+      });
+
+      document.getElementById('load-map-path-btn').addEventListener('click', function() {
+        loadMapImageFromPath(mapPathInput.value, true);
+        syncJsonTextarea();
+      });
+
+      // 再生コントロール
+      document.getElementById('play-pause-btn').addEventListener('click', function() {
+        if (!player || typeof player.getPlayerState !== 'function') return;
+        try {
+          if (player.getPlayerState() === YT.PlayerState.PLAYING) {
+            player.pauseVideo();
+          } else {
+            player.playVideo();
+          }
+        } catch (e) {}
+      });
+
+      document.getElementById('step-back-btn').addEventListener('click', function() {
+        if (!player || typeof player.getCurrentTime !== 'function') return;
+        try {
+          player.seekTo(Math.max(0, player.getCurrentTime() - 0.5), true);
+        } catch (e) {}
+      });
+
+      document.getElementById('step-fwd-btn').addEventListener('click', function() {
+        if (!player || typeof player.getCurrentTime !== 'function') return;
+        try {
+          player.seekTo(player.getCurrentTime() + 0.5, true);
+        } catch (e) {}
+      });
+
+      // JSON読込・保存・編集ボタン
+      document.getElementById('open-json-btn').addEventListener('click', function() {
+        if (typeof window.showOpenFilePicker === 'function') {
+          window.showOpenFilePicker({
+            types: [{
+              description: 'JSON ファイル',
+              accept: { 'application/json': ['.json'] }
+            }],
+            multiple: false
+          })
+          .then(function(handles) {
+            const handle = handles[0];
+            return handle.getFile().then(function(file) {
+              return file.text().then(function(text) {
+                currentFileHandle = handle;
+                currentFileName = file.name;
+                applyJsonString(text, { autoLoadVideo: true, autoLoadMapImage: true });
+                updateFileStatus();
+              });
+            });
+          })
+          .catch(function(err) {
+            if (err && err.name !== 'AbortError') {
+              alert('JSON読み込みエラー: ' + err.message);
+            }
+          });
+        } else {
+          jsonFileInput.value = '';
+          jsonFileInput.click();
+        }
+      });
+
+      jsonFileInput.addEventListener('change', function(e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+          try {
+            currentFileHandle = null;
+            currentFileName = file.name;
+            applyJsonString(ev.target.result, { autoLoadVideo: true, autoLoadMapImage: true });
+            updateFileStatus();
+          } catch (err) {
+            alert('JSON解析エラー: ' + err.message);
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('overwrite-json-btn').addEventListener('click', function() {
+        saveJson(true);
+      });
+
+      document.getElementById('save-as-json-btn').addEventListener('click', function() {
+        saveJson(false);
+      });
+
+      document.getElementById('apply-json-btn').addEventListener('click', function() {
+        try {
+          applyJsonString(jsonIo.value, { autoLoadVideo: true, autoLoadMapImage: true });
+        } catch (err) {
+          alert('JSONの構文エラー: ' + err.message);
+        }
+      });
+
+      document.getElementById('copy-json-btn').addEventListener('click', function() {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(jsonIo.value).catch(function() {});
+        }
+      });
+
+      document.getElementById('undo-point-btn').addEventListener('click', function() {
+        routeData.pop();
+        syncJsonTextarea();
+      });
+
+      document.getElementById('clear-points-btn').addEventListener('click', function() {
+        if (confirm('記録した座標データをすべて消去しますか？')) {
+          routeData = [];
+          syncJsonTextarea();
+        }
+      });
+
+      // Canvas座標記録・描画
+      function getCanvasCoords(e) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = rect.width ? (canvas.width / rect.width) : 1;
+        const scaleY = rect.height ? (canvas.height / rect.height) : 1;
+        return {
+          x: Math.round((e.clientX - rect.left) * scaleX),
+          y: Math.round((e.clientY - rect.top) * scaleY)
+        };
+      }
+
+      canvas.addEventListener('mousemove', function(e) {
+        const pos = getCanvasCoords(e);
+        cursorPosLabel.textContent = 'x: ' + pos.x + ', y: ' + pos.y;
+        if (isDragging) dragCurrent = pos;
+      });
+
+      canvas.addEventListener('mousedown', function(e) {
+        if (!recordModeChk.checked) return;
+        isDragging = true;
+        dragStart = getCanvasCoords(e);
+        dragCurrent = dragStart;
+      });
+
+      function finishDrag(e) {
+        if (!isDragging || !recordModeChk.checked) return;
+        isDragging = false;
+        const endPos = (e && typeof e.clientX === 'number') ? getCanvasCoords(e) : (dragCurrent || dragStart);
+        let currentTime = 0;
+        try {
+          if (player && typeof player.getCurrentTime === 'function') {
+            const t = player.getCurrentTime();
+            if (typeof t === 'number' && !Number.isNaN(t)) {
+              currentTime = Number(t.toFixed(2));
+            }
+          }
+        } catch (err) {
+          currentTime = 0;
+        }
+
+        const dx = endPos.x - dragStart.x;
+        const dy = endPos.y - dragStart.y;
+        let angle = -90;
+
+        if (Math.hypot(dx, dy) >= 5) {
+          angle = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
+        } else if (routeData.length > 0) {
+          const prev = routeData[routeData.length - 1];
+          const pdx = dragStart.x - prev.x;
+          const pdy = dragStart.y - prev.y;
+          if (Math.hypot(pdx, pdy) >= 2) {
+            angle = Math.round((Math.atan2(pdy, pdx) * 180) / Math.PI);
+          } else {
+            angle = prev.angle;
+          }
+        }
+
+        const existingIdx = routeData.findIndex(function(p) {
+          return Math.abs(p.time - currentTime) < 0.05;
+        });
+        const newPoint = { time: currentTime, x: dragStart.x, y: dragStart.y, angle: angle };
+        if (existingIdx >= 0) {
+          routeData[existingIdx] = newPoint;
+        } else {
+          routeData.push(newPoint);
+        }
+
+        syncJsonTextarea();
+        dragStart = null;
+        dragCurrent = null;
+      }
+
+      canvas.addEventListener('mouseup', finishDrag);
+      window.addEventListener('mouseup', function(e) {
+        if (isDragging) finishDrag(e);
+      });
+
+      function interpolateAngle(a1, a2, t) {
+        const diff = ((a2 - a1 + 540) % 360) - 180;
+        return a1 + diff * t;
+      }
+
+      function getInterpolatedPose(t) {
+        if (routeData.length === 0) return null;
+        if (t <= routeData[0].time) return routeData[0];
+        const last = routeData[routeData.length - 1];
+        if (t >= last.time) return last;
+
+        for (let i = 0; i < routeData.length - 1; i++) {
+          const a = routeData[i];
+          const b = routeData[i + 1];
+          if (t >= a.time && t <= b.time) {
+            const span = b.time - a.time;
+            const ratio = span > 0 ? (t - a.time) / span : 0;
+            return {
+              x: a.x + (b.x - a.x) * ratio,
+              y: a.y + (b.y - a.y) * ratio,
+              angle: interpolateAngle(a.angle, b.angle, ratio)
+            };
+          }
+        }
+        return last;
+      }
+
+      function drawMap(currentTime, pose) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (mapImage) {
+          ctx.drawImage(mapImage, 0, 0, canvas.width, canvas.height);
+        } else {
+          ctx.fillStyle = '#1c1c1c';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.strokeStyle = '#2a2a2a';
+          ctx.lineWidth = 1;
+          for (let x = 0; x < canvas.width; x += 40) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+          }
+          for (let y = 0; y < canvas.height; y += 40) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+          }
+        }
+
+        if (showPointsChk.checked && routeData.length > 0) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          ctx.moveTo(routeData[0].x, routeData[0].y);
+          for (let i = 1; i < routeData.length; i++) {
+            ctx.lineTo(routeData[i].x, routeData[i].y);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          routeData.forEach(function(pt, idx) {
+            ctx.fillStyle = '#00d4ff';
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 11px sans-serif';
+            ctx.fillText(String(idx + 1), pt.x + 7, pt.y - 6);
+          });
+        }
+
+        if (pose && routeData.length > 0) {
+          ctx.strokeStyle = '#00d4ff';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(routeData[0].x, routeData[0].y);
+          for (let i = 0; i < routeData.length; i++) {
+            if (routeData[i].time <= currentTime) {
+              ctx.lineTo(routeData[i].x, routeData[i].y);
+            } else {
+              break;
+            }
+          }
+          ctx.lineTo(pose.x, pose.y);
+          ctx.stroke();
+
+          ctx.save();
+          ctx.translate(pose.x, pose.y);
+          ctx.rotate((pose.angle * Math.PI) / 180);
+
+          ctx.fillStyle = 'rgba(255, 215, 0, 0.35)';
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, 48, -Math.PI / 5, Math.PI / 5);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = '#ff3b30';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (isDragging && dragStart && dragCurrent) {
+          ctx.strokeStyle = '#ffcc00';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(dragStart.x, dragStart.y);
+          ctx.lineTo(dragCurrent.x, dragCurrent.y);
+          ctx.stroke();
+        }
+      }
+
+      function updateLoop() {
+        let currentTime = 0;
+        try {
+          if (player && typeof player.getCurrentTime === 'function') {
+            const t = player.getCurrentTime();
+            if (typeof t === 'number' && !Number.isNaN(t)) {
+              currentTime = t;
+            }
+          }
+        } catch (e) {}
+
+        try {
+          timeDisplay.textContent = currentTime.toFixed(2);
+          const pose = getInterpolatedPose(currentTime);
+          drawMap(currentTime, pose);
+        } catch (e) {}
+
+        requestAnimationFrame(updateLoop);
+      }
+
+      window.onYouTubeIframeAPIReady = function() {
+        try {
+          player = new YT.Player('player', {
+            width: '100%',
+            height: '100%',
+            videoId: extractVideoId(ytInput.value),
+            playerVars: { playsinline: 1, rel: 0 },
+            events: {
+              onReady: function() {
+                isPlayerReady = true;
+                if (pendingVideoId) {
+                  loadYouTubeVideo(pendingVideoId, false);
+                }
+              }
+            }
+          });
+        } catch (e) {}
+      };
+
+      const ytScript = document.createElement('script');
+      ytScript.src = 'https://www.youtube.com/iframe_api';
+      document.head.appendChild(ytScript);
+
+      syncJsonTextarea();
+      updateFileStatus();
+      requestAnimationFrame(updateLoop);
+    })();
+  </script>
+</body>
+</html>
