@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>YouTube探索動画 × 見取り図 同期＆マッピング作成ツール</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: #141414;
+      color: #eee;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      padding: 8px 14px;
+      background: #202020;
+      border-bottom: 1px solid #333;
+      font-size: 13px;
+    }
+    header input[type="text"] {
+      padding: 4px 8px;
+      background: #2c2c2c;
+      border: 1px solid #444;
+      color: #fff;
+      border-radius: 4px;
+    }
+    #yt-input { width: 190px; }
+    #map-path-input { width: 180px; }
+    select {
+      padding: 4px 8px;
+      background: #2c2c2c;
+      border: 1px solid #444;
+      color: #fff;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+    button {
+      padding: 5px 10px;
+      background: #333;
+      border: 1px solid #555;
+      color: #fff;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    button:hover { background: #444; }
+    button.primary { background: #0066cc; border-color: #0077ee; }
+    button.primary:hover { background: #0077ee; }
+    button.map-pick-btn { background: #2d4a3e; border-color: #3e6b58; }
+    button.map-pick-btn:hover { background: #385c4d; }
+    button.save-btn { background: #1e5f3b; border-color: #2c8252; }
+    button.save-btn:hover { background: #26784b; }
+    button.danger { background: #882222; border-color: #aa3333; }
+    button.danger:hover { background: #aa3333; }
+
+    main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+    .pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      border-right: 1px solid #333;
+      overflow: hidden;
+    }
+    .pane:last-child { border-right: none; }
+
+    #player-wrapper {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border: 1px solid #333;
+    }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 8px 0;
+      font-size: 13px;
+      color: #bbb;
+    }
+    .time-badge {
+      font-family: monospace;
+      font-size: 15px;
+      color: #00d4ff;
+      font-weight: bold;
+    }
+
+    .data-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 120px;
+    }
+    .data-toolbar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .file-status {
+      font-size: 12px;
+      color: #9cdcfe;
+      margin-left: 4px;
+    }
+    textarea#json-io {
+      flex: 1;
+      width: 100%;
+      background: #1a1a1a;
+      color: #9cdcfe;
+      border: 1px solid #333;
+      border-radius: 4px;
+      padding: 8px;
+      font-family: monospace;
+      font-size: 12px;
+      resize: none;
+    }
+
+    .map-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 13px;
+      gap: 8px;
+    }
+    .map-status-note {
+      font-size: 12px;
+      color: #aaa;
+    }
+    .canvas-container {
+      flex: 1;
+      display: block;
+      text-align: center;
+      background: #0d0d0d;
+      border: 1px solid #333;
+      overflow: auto;
+      position: relative;
+      padding: 8px;
+    }
+    canvas#map-canvas {
+      display: inline-block;
+      vertical-align: top;
+      cursor: crosshair;
+      box-shadow: 0 0 12px rgba(0,0,0,0.6);
+    }
+    .hint {
+      margin-top: 6px;
+      font-size: 12px;
+      color: #999;
+    }
+    .hidden-input {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <strong>YouTube URL/ID:</strong>
+      <input type="text" id="yt-input" value="M7lc1UVf-VE" placeholder="YouTubeのURLまたはID">
+      <button type="button" class="primary" id="load-yt-btn">動画読込</button>
+    </div>
+    <div>
+      <button type="button" class="map-pick-btn" id="pick-map-btn">見取り図画像を選択</button>
+      <input type="file" id="map-image-input" accept="image/*" class="hidden-input">
+      <strong>画像パス:</strong>
+      <input type="text" id="map-path-input" value="" placeholder="例: ./maps/floor1.png">
+      <button type="button" id="load-map-path-btn">パス読込</button>
+    </div>
+    <div style="margin-left:auto; display:flex; gap:10px; align-items:center;">
+      <label><input type="checkbox" id="record-mode-chk" checked> クリックで座標記録</label>
+      <label><input type="checkbox" id="show-points-chk" checked> 記録点を表示</label>
+    </div>
+  </header>
+
+  <main>
+    <div class="pane">
+      <div id="player-wrapper">
+        <div id="player"></div>
+      </div>
+
+      <div class="status-bar">
+        <div>再生時間: <span class="time-badge" id="time-display">0.00</span> 秒</div>
+        <div>
+          <button type="button" id="step-back-btn">-0.5秒</button>
+          <button type="button" id="play-pause-btn">再生 / 一時停止</button>
+          <button type="button" id="step-fwd-btn">+0.5秒</button>
+        </div>
+      </div>
+
+      <div class="data-panel">
+        <div class="data-toolbar">
+          <strong>ルートJSON:</strong>
+          <select id="repo-json-select">
+            <option value="">-- リポジトリJSONを選択 --</option>
+          </select>
+          <button type="button" id="load-repo-json-btn">選択JSON読込</button>
+          <button type="button" id="refresh-manifest-btn">一覧更新</button>
+          <button type="button" id="open-json-btn">JSON読込</button>
+          <input type="file" id="json-file-input" accept=".json,application/json" class="hidden-input">
+          <button type="button" class="save-btn" id="overwrite-json-btn">上書き保存</button>
+          <button type="button" class="save-btn" id="save-as-json-btn">名前を付けて保存</button>
+          <button type="button" id="apply-json-btn">JSON反映</button>
+          <button type="button" id="copy-json-btn">コピー</button>
+          <button type="button" class="danger" id="undo-point-btn">1つ戻る</button>
+          <button type="button" class="danger" id="clear-points-btn">全消去</button>
+          <span class="file-status" id="file-status-label">ファイル: 未指定</span>
+        </div>
+        <textarea id="json-io" spellcheck="false"></textarea>
+      </div>
+    </div>
+
+    <div class="pane">
+      <div class="map-header">
+        <span>
+          <strong>見取り図マップ</strong>
+          <span id="map-size-label">(600 × 600)</span>
+          <span class="map-status-note" id="map-source-note"></span>
+        </span>
+        <span>座標: <span id="cursor-pos">-</span></span>
+      </div>
+      <div class="canvas-container">
+        <canvas id="map-canvas" width="600" height="600"></canvas>
+      </div>
+      <div class="hint">
+        操作方法: 初回は「見取り図画像を選択」で画像を選び、必要に応じて画像パス（既定 <code>./maps/ファイル名</code>）を調整してJSON保存します。作成済みJSONを読み込むと <code>videoId</code> と <code>mapImage</code> が自動反映されます。
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function() {
+      const MANIFEST_PATH = './index.json';
+
+      let routeData = [
+        { time: 0.0,  x: 100, y: 500, angle: -90 },
+        { time: 5.0,  x: 100, y: 300, angle: -90 },
+        { time: 7.0,  x: 100, y: 300, angle: 0   },
+        { time: 15.0, x: 350, y: 300, angle: 0   }
+      ];
+
+      let currentMapPath = '';
+      let currentFileHandle = null;
+      let currentFileName = null;
+      let pendingVideoId = null;
+      let isPlayerReady = false;
+
+      let mapImage = null;
+      let player = null;
+      let isDragging = false;
+      let dragStart = null;
+      let dragCurrent = null;
+
+      const canvas = document.getElementById('map-canvas');
+      const ctx = canvas.getContext('2d');
+      const timeDisplay = document.getElementById('time-display');
+      const jsonIo = document.getElementById('json-io');
+      const recordModeChk = document.getElementById('record-mode-chk');
+      const showPointsChk = document.getElementById('show-points-chk');
+      const cursorPosLabel = document.getElementById('cursor-pos');
+      const mapSizeLabel = document.getElementById('map-size-label');
+      const mapSourceNote = document.getElementById('map-source-note');
+      const fileStatusLabel = document.getElementById('file-status-label');
+      const mapImageInput = document.getElementById('map-image-input');
+      const jsonFileInput = document.getElementById('json-file-input');
+      const ytInput = document.getElementById('yt-input');
+      const mapPathInput = document.getElementById('map-path-input');
+      const repoJsonSelect = document.getElementById('repo-json-select');
+
+      function extractVideoId(input) {
+        const trimmed = (input || '').trim();
+        const match = trimmed.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/))([a-zA-Z0-9_-]{11})/);
+        if (match) return match[1];
+        return trimmed.replace(/[^a-zA-Z0-9_-]/g, '');
+      }
+
+      function getDefaultJsonFileName() {
+        const videoId = extractVideoId(ytInput.value);
+        return videoId ? 'maze_route_' + videoId + '.json' : 'maze_route.json';
+      }
+
+      function updateFileStatus() {
+        fileStatusLabel.textContent = currentFileName
+          ? 'ファイル: ' + currentFileName
+          : 'ファイル: 未指定 (既定: ' + getDefaultJsonFileName() + ')';
+      }
+
+      function normalizeRouteArray(arr) {
+        return arr
+          .map(function(p) {
+            return {
+              time: Number(p.time) || 0,
+              x: Number(p.x) || 0,
+              y: Number(p.y) || 0,
+              angle: Number(p.angle) || 0
+            };
+          })
+          .sort(function(a, b) {
+            return a.time - b.time;
+          });
+      }
+
+      function buildPayloadObject() {
+        return {
+          videoId: extractVideoId(ytInput.value),
+          mapImage: currentMapPath,
+          points: normalizeRouteArray(routeData)
+        };
+      }
+
+      function syncJsonTextarea() {
+        routeData = normalizeRouteArray(routeData);
+        jsonIo.value = JSON.stringify(buildPayloadObject(), null, 2);
+      }
+
+      function applyLoadedImageElement(img, labelText) {
+        mapImage = img;
