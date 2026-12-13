@@ -33,6 +33,14 @@
     }
     #yt-input { width: 190px; }
     #map-path-input { width: 180px; }
+    select {
+      padding: 4px 8px;
+      background: #2c2c2c;
+      border: 1px solid #444;
+      color: #fff;
+      border-radius: 4px;
+      font-size: 12px;
+    }
     button {
       padding: 5px 10px;
       background: #333;
@@ -196,6 +204,11 @@
       <div class="data-panel">
         <div class="data-toolbar">
           <strong>ルートJSON:</strong>
+          <select id="repo-json-select">
+            <option value="">-- リポジトリJSONを選択 --</option>
+          </select>
+          <button type="button" id="load-repo-json-btn">選択JSON読込</button>
+          <button type="button" id="refresh-manifest-btn">一覧更新</button>
           <button type="button" id="open-json-btn">JSON読込</button>
           <input type="file" id="json-file-input" accept=".json,application/json" class="hidden-input">
           <button type="button" class="save-btn" id="overwrite-json-btn">上書き保存</button>
@@ -230,6 +243,8 @@
 
   <script>
     (function() {
+      const MANIFEST_PATH = './routes/index.json';
+
       let routeData = [
         { time: 0.0,  x: 100, y: 500, angle: -90 },
         { time: 5.0,  x: 100, y: 300, angle: -90 },
@@ -263,6 +278,7 @@
       const jsonFileInput = document.getElementById('json-file-input');
       const ytInput = document.getElementById('yt-input');
       const mapPathInput = document.getElementById('map-path-input');
+      const repoJsonSelect = document.getElementById('repo-json-select');
 
       function extractVideoId(input) {
         const trimmed = (input || '').trim();
@@ -422,6 +438,68 @@
         return jsonIo.value;
       }
 
+      // マニフェスト（./routes/index.json）読み込み
+      function loadRepoManifest(showAlertOnError) {
+        if (typeof fetch !== 'function') return;
+        fetch(MANIFEST_PATH, { cache: 'no-store' })
+          .then(function(res) {
+            if (!res.ok) {
+              throw new Error('HTTP ' + res.status);
+            }
+            return res.json();
+          })
+          .then(function(list) {
+            if (!Array.isArray(list)) {
+              throw new Error('マニフェストが配列ではありません。');
+            }
+            repoJsonSelect.innerHTML = '<option value="">-- リポジトリJSONを選択 --</option>';
+            list.forEach(function(item) {
+              const opt = document.createElement('option');
+              if (typeof item === 'string') {
+                opt.value = item;
+                opt.textContent = item;
+              } else if (item && typeof item === 'object' && item.path) {
+                opt.value = item.path;
+                opt.textContent = item.label || item.path;
+              }
+              if (opt.value) {
+                repoJsonSelect.appendChild(opt);
+              }
+            });
+          })
+          .catch(function(err) {
+            if (showAlertOnError) {
+              alert('マニフェスト（' + MANIFEST_PATH + '）の読み込みに失敗しました: ' + err.message);
+            }
+          });
+      }
+
+      // 選択したリポジトリJSONの取得と反映
+      function loadSelectedRepoJson() {
+        const selectedPath = repoJsonSelect.value;
+        if (!selectedPath) {
+          alert('読み込むJSONをプルダウンから選択してください。');
+          return;
+        }
+        fetch(selectedPath, { cache: 'no-store' })
+          .then(function(res) {
+            if (!res.ok) {
+              throw new Error('HTTP ' + res.status);
+            }
+            return res.text();
+          })
+          .then(function(text) {
+            currentFileHandle = null;
+            const parts = selectedPath.split('/');
+            currentFileName = parts[parts.length - 1] || selectedPath;
+            applyJsonString(text, { autoLoadVideo: true, autoLoadMapImage: true });
+            updateFileStatus();
+          })
+          .catch(function(err) {
+            alert('リポジトリJSONの読み込みに失敗しました（' + selectedPath + '）: ' + err.message);
+          });
+      }
+
       function writeToFileHandle(handle, content) {
         return handle.createWritable().then(function(writable) {
           return writable.write(content).then(function() {
@@ -570,6 +648,14 @@
         try {
           player.seekTo(player.getCurrentTime() + 0.5, true);
         } catch (e) {}
+      });
+
+      document.getElementById('load-repo-json-btn').addEventListener('click', function() {
+        loadSelectedRepoJson();
+      });
+
+      document.getElementById('refresh-manifest-btn').addEventListener('click', function() {
+        loadRepoManifest(true);
       });
 
       document.getElementById('open-json-btn').addEventListener('click', function() {
@@ -893,6 +979,7 @@
 
       syncJsonTextarea();
       updateFileStatus();
+      loadRepoManifest(false);
       requestAnimationFrame(updateLoop);
     })();
   </script>
