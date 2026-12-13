@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <title>YouTube’Tõ“®‰æ ~ Œ©æ‚è} “¯Šú•ƒ}ƒbƒsƒ“ƒOì¬ƒc[ƒ‹</title>
+  <title>YouTubeæ¢ç´¢å‹•ç”» Ã— è¦‹å–ã‚Šå›³ åŒæœŸï¼†ãƒãƒƒãƒ”ãƒ³ã‚°ä½œæˆãƒ„ãƒ¼ãƒ«</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -170,19 +170,19 @@
   <header>
     <div>
       <strong>YouTube URL/ID:</strong>
-      <input type="text" id="yt-input" value="M7lc1UVf-VE" placeholder="YouTube‚ÌURL‚Ü‚½‚ÍID">
-      <button type="button" class="primary" id="load-yt-btn">“®‰æ“Ç</button>
+      <input type="text" id="yt-input" value="M7lc1UVf-VE" placeholder="YouTubeã®URLã¾ãŸã¯ID">
+      <button type="button" class="primary" id="load-yt-btn">å‹•ç”»èª­è¾¼</button>
     </div>
     <div>
-      <button type="button" class="map-pick-btn" id="pick-map-btn">Œ©æ‚è}‰æ‘œ‚ğ‘I‘ğ</button>
+      <button type="button" class="map-pick-btn" id="pick-map-btn">è¦‹å–ã‚Šå›³ç”»åƒã‚’é¸æŠ</button>
       <input type="file" id="map-image-input" accept="image/*" class="hidden-input">
-      <strong>‰æ‘œƒpƒX:</strong>
-      <input type="text" id="map-path-input" value="" placeholder="—á: ./maps/floor1.png">
-      <button type="button" id="load-map-path-btn">ƒpƒX“Ç</button>
+      <strong>ç”»åƒãƒ‘ã‚¹:</strong>
+      <input type="text" id="map-path-input" value="" placeholder="ä¾‹: ./maps/floor1.png">
+      <button type="button" id="load-map-path-btn">ãƒ‘ã‚¹èª­è¾¼</button>
     </div>
     <div style="margin-left:auto; display:flex; gap:10px; align-items:center;">
-      <label><input type="checkbox" id="record-mode-chk" checked> ƒNƒŠƒbƒN‚ÅÀ•W‹L˜^</label>
-      <label><input type="checkbox" id="show-points-chk" checked> ‹L˜^“_‚ğ•\¦</label>
+      <label><input type="checkbox" id="record-mode-chk" checked> ã‚¯ãƒªãƒƒã‚¯ã§åº§æ¨™è¨˜éŒ²</label>
+      <label><input type="checkbox" id="show-points-chk" checked> è¨˜éŒ²ç‚¹ã‚’è¡¨ç¤º</label>
     </div>
   </header>
 
@@ -193,31 +193,31 @@
       </div>
 
       <div class="status-bar">
-        <div>Ä¶ŠÔ: <span class="time-badge" id="time-display">0.00</span> •b</div>
+        <div>å†ç”Ÿæ™‚é–“: <span class="time-badge" id="time-display">0.00</span> ç§’</div>
         <div>
-          <button type="button" id="step-back-btn">-0.5•b</button>
-          <button type="button" id="play-pause-btn">Ä¶ / ˆê’â~</button>
-          <button type="button" id="step-fwd-btn">+0.5•b</button>
+          <button type="button" id="step-back-btn">-0.5ç§’</button>
+          <button type="button" id="play-pause-btn">å†ç”Ÿ / ä¸€æ™‚åœæ­¢</button>
+          <button type="button" id="step-fwd-btn">+0.5ç§’</button>
         </div>
       </div>
 
       <div class="data-panel">
         <div class="data-toolbar">
-          <strong>ƒ‹[ƒgJSON:</strong>
+          <strong>ãƒ«ãƒ¼ãƒˆJSON:</strong>
           <select id="repo-json-select">
-            <option value="">-- ƒŠƒ|ƒWƒgƒŠJSON‚ğ‘I‘ğ --</option>
+            <option value="">-- ãƒªãƒã‚¸ãƒˆãƒªJSONã‚’é¸æŠ --</option>
           </select>
-          <button type="button" id="load-repo-json-btn">‘I‘ğJSON“Ç</button>
-          <button type="button" id="refresh-manifest-btn">ˆê——XV</button>
-          <button type="button" id="open-json-btn">JSON“Ç</button>
+          <button type="button" id="load-repo-json-btn">é¸æŠJSONèª­è¾¼</button>
+          <button type="button" id="refresh-manifest-btn">ä¸€è¦§æ›´æ–°</button>
+          <button type="button" id="open-json-btn">JSONèª­è¾¼</button>
           <input type="file" id="json-file-input" accept=".json,application/json" class="hidden-input">
-          <button type="button" class="save-btn" id="overwrite-json-btn">ã‘‚«•Û‘¶</button>
-          <button type="button" class="save-btn" id="save-as-json-btn">–¼‘O‚ğ•t‚¯‚Ä•Û‘¶</button>
-          <button type="button" id="apply-json-btn">JSON”½‰f</button>
-          <button type="button" id="copy-json-btn">ƒRƒs[</button>
-          <button type="button" class="danger" id="undo-point-btn">1‚Â–ß‚é</button>
-          <button type="button" class="danger" id="clear-points-btn">‘SÁ‹</button>
-          <span class="file-status" id="file-status-label">ƒtƒ@ƒCƒ‹: –¢w’è</span>
+          <button type="button" class="save-btn" id="overwrite-json-btn">ä¸Šæ›¸ãä¿å­˜</button>
+          <button type="button" class="save-btn" id="save-as-json-btn">åå‰ã‚’ä»˜ã‘ã¦ä¿å­˜</button>
+          <button type="button" id="apply-json-btn">JSONåæ˜ </button>
+          <button type="button" id="copy-json-btn">ã‚³ãƒ”ãƒ¼</button>
+          <button type="button" class="danger" id="undo-point-btn">1ã¤æˆ»ã‚‹</button>
+          <button type="button" class="danger" id="clear-points-btn">å…¨æ¶ˆå»</button>
+          <span class="file-status" id="file-status-label">ãƒ•ã‚¡ã‚¤ãƒ«: æœªæŒ‡å®š</span>
         </div>
         <textarea id="json-io" spellcheck="false"></textarea>
       </div>
@@ -226,17 +226,17 @@
     <div class="pane">
       <div class="map-header">
         <span>
-          <strong>Œ©æ‚è}ƒ}ƒbƒv</strong>
-          <span id="map-size-label">(600 ~ 600)</span>
+          <strong>è¦‹å–ã‚Šå›³ãƒãƒƒãƒ—</strong>
+          <span id="map-size-label">(600 Ã— 600)</span>
           <span class="map-status-note" id="map-source-note"></span>
         </span>
-        <span>À•W: <span id="cursor-pos">-</span></span>
+        <span>åº§æ¨™: <span id="cursor-pos">-</span></span>
       </div>
       <div class="canvas-container">
         <canvas id="map-canvas" width="600" height="600"></canvas>
       </div>
       <div class="hint">
-        ‘€ì•û–@: ‰‰ñ‚ÍuŒ©æ‚è}‰æ‘œ‚ğ‘I‘ğv‚Å‰æ‘œ‚ğ‘I‚ÑA•K—v‚É‰‚¶‚Ä‰æ‘œƒpƒXiŠù’è <code>./maps/ƒtƒ@ƒCƒ‹–¼</code>j‚ğ’²®‚µ‚ÄJSON•Û‘¶‚µ‚Ü‚·Bì¬Ï‚İJSON‚ğ“Ç‚İ‚Ş‚Æ <code>videoId</code> ‚Æ <code>mapImage</code> ‚ª©“®”½‰f‚³‚ê‚Ü‚·B
+        æ“ä½œæ–¹æ³•: åˆå›ã¯ã€Œè¦‹å–ã‚Šå›³ç”»åƒã‚’é¸æŠã€ã§ç”»åƒã‚’é¸ã³ã€å¿…è¦ã«å¿œã˜ã¦ç”»åƒãƒ‘ã‚¹ï¼ˆæ—¢å®š <code>./maps/ãƒ•ã‚¡ã‚¤ãƒ«å</code>ï¼‰ã‚’èª¿æ•´ã—ã¦JSONä¿å­˜ã—ã¾ã™ã€‚ä½œæˆæ¸ˆã¿JSONã‚’èª­ã¿è¾¼ã‚€ã¨ <code>videoId</code> ã¨ <code>mapImage</code> ãŒè‡ªå‹•åæ˜ ã•ã‚Œã¾ã™ã€‚
       </div>
     </div>
   </main>
@@ -294,8 +294,8 @@
 
       function updateFileStatus() {
         fileStatusLabel.textContent = currentFileName
-          ? 'ƒtƒ@ƒCƒ‹: ' + currentFileName
-          : 'ƒtƒ@ƒCƒ‹: –¢w’è (Šù’è: ' + getDefaultJsonFileName() + ')';
+          ? 'ãƒ•ã‚¡ã‚¤ãƒ«: ' + currentFileName
+          : 'ãƒ•ã‚¡ã‚¤ãƒ«: æœªæŒ‡å®š (æ—¢å®š: ' + getDefaultJsonFileName() + ')';
       }
 
       function normalizeRouteArray(arr) {
@@ -338,7 +338,7 @@
         }
         canvas.width = w;
         canvas.height = h;
-        mapSizeLabel.textContent = '(' + w + ' ~ ' + h + ')';
+        mapSizeLabel.textContent = '(' + w + ' Ã— ' + h + ')';
         mapSourceNote.textContent = labelText ? '[' + labelText + ']' : '';
       }
 
@@ -350,7 +350,7 @@
           mapImage = null;
           canvas.width = 600;
           canvas.height = 600;
-          mapSizeLabel.textContent = '(600 ~ 600)';
+          mapSizeLabel.textContent = '(600 Ã— 600)';
           mapSourceNote.textContent = '';
           return;
         }
@@ -360,9 +360,9 @@
           applyLoadedImageElement(img, cleanPath);
         };
         img.onerror = function() {
-          mapSourceNote.textContent = '[“Ç¸”s: ' + cleanPath + ']';
+          mapSourceNote.textContent = '[èª­è¾¼å¤±æ•—: ' + cleanPath + ']';
           if (showErrorAlert) {
-            alert('Œ©æ‚è}‰æ‘œ‚ğ“Ç‚İ‚ß‚Ü‚¹‚ñ‚Å‚µ‚½: ' + cleanPath);
+            alert('è¦‹å–ã‚Šå›³ç”»åƒã‚’èª­ã¿è¾¼ã‚ã¾ã›ã‚“ã§ã—ãŸ: ' + cleanPath);
           }
         };
         img.src = cleanPath;
@@ -406,7 +406,7 @@
           } else if (Array.isArray(parsed.routeData)) {
             nextPoints = parsed.routeData;
           } else {
-            throw new Error('JSON“à‚É "points" ”z—ñ‚ªŒ©‚Â‚©‚è‚Ü‚¹‚ñB');
+            throw new Error('JSONå†…ã« "points" é…åˆ—ãŒè¦‹ã¤ã‹ã‚Šã¾ã›ã‚“ã€‚');
           }
           nextVideoId = extractVideoId(parsed.videoId || '');
           if (typeof parsed.mapImage === 'string') {
@@ -414,7 +414,7 @@
             nextMapImage = parsed.mapImage.trim();
           }
         } else {
-          throw new Error('—LŒø‚ÈJSONƒIƒuƒWƒFƒNƒg‚Ü‚½‚Í”z—ñ‚ğw’è‚µ‚Ä‚­‚¾‚³‚¢B');
+          throw new Error('æœ‰åŠ¹ãªJSONã‚ªãƒ–ã‚¸ã‚§ã‚¯ãƒˆã¾ãŸã¯é…åˆ—ã‚’æŒ‡å®šã—ã¦ãã ã•ã„ã€‚');
         }
 
         routeData = normalizeRouteArray(nextPoints);
@@ -438,7 +438,7 @@
         return jsonIo.value;
       }
 
-      // ƒ}ƒjƒtƒFƒXƒgi./routes/index.jsonj“Ç‚İ‚İ
+      // ãƒãƒ‹ãƒ•ã‚§ã‚¹ãƒˆï¼ˆ./routes/index.jsonï¼‰èª­ã¿è¾¼ã¿
       function loadRepoManifest(showAlertOnError) {
         if (typeof fetch !== 'function') return;
         fetch(MANIFEST_PATH, { cache: 'no-store' })
@@ -450,9 +450,9 @@
           })
           .then(function(list) {
             if (!Array.isArray(list)) {
-              throw new Error('ƒ}ƒjƒtƒFƒXƒg‚ª”z—ñ‚Å‚Í‚ ‚è‚Ü‚¹‚ñB');
+              throw new Error('ãƒãƒ‹ãƒ•ã‚§ã‚¹ãƒˆãŒé…åˆ—ã§ã¯ã‚ã‚Šã¾ã›ã‚“ã€‚');
             }
-            repoJsonSelect.innerHTML = '<option value="">-- ƒŠƒ|ƒWƒgƒŠJSON‚ğ‘I‘ğ --</option>';
+            repoJsonSelect.innerHTML = '<option value="">-- ãƒªãƒã‚¸ãƒˆãƒªJSONã‚’é¸æŠ --</option>';
             list.forEach(function(item) {
               const opt = document.createElement('option');
               if (typeof item === 'string') {
@@ -469,16 +469,16 @@
           })
           .catch(function(err) {
             if (showAlertOnError) {
-              alert('ƒ}ƒjƒtƒFƒXƒgi' + MANIFEST_PATH + 'j‚Ì“Ç‚İ‚İ‚É¸”s‚µ‚Ü‚µ‚½: ' + err.message);
+              alert('ãƒãƒ‹ãƒ•ã‚§ã‚¹ãƒˆï¼ˆ' + MANIFEST_PATH + 'ï¼‰ã®èª­ã¿è¾¼ã¿ã«å¤±æ•—ã—ã¾ã—ãŸ: ' + err.message);
             }
           });
       }
 
-      // ‘I‘ğ‚µ‚½ƒŠƒ|ƒWƒgƒŠJSON‚Ìæ“¾‚Æ”½‰f
+      // é¸æŠã—ãŸãƒªãƒã‚¸ãƒˆãƒªJSONã®å–å¾—ã¨åæ˜ 
       function loadSelectedRepoJson() {
         const selectedPath = repoJsonSelect.value;
         if (!selectedPath) {
-          alert('“Ç‚İ‚ŞJSON‚ğƒvƒ‹ƒ_ƒEƒ“‚©‚ç‘I‘ğ‚µ‚Ä‚­‚¾‚³‚¢B');
+          alert('èª­ã¿è¾¼ã‚€JSONã‚’ãƒ—ãƒ«ãƒ€ã‚¦ãƒ³ã‹ã‚‰é¸æŠã—ã¦ãã ã•ã„ã€‚');
           return;
         }
         fetch(selectedPath, { cache: 'no-store' })
@@ -496,7 +496,7 @@
             updateFileStatus();
           })
           .catch(function(err) {
-            alert('ƒŠƒ|ƒWƒgƒŠJSON‚Ì“Ç‚İ‚İ‚É¸”s‚µ‚Ü‚µ‚½i' + selectedPath + 'j: ' + err.message);
+            alert('ãƒªãƒã‚¸ãƒˆãƒªJSONã®èª­ã¿è¾¼ã¿ã«å¤±æ•—ã—ã¾ã—ãŸï¼ˆ' + selectedPath + 'ï¼‰: ' + err.message);
           });
       }
 
@@ -525,7 +525,7 @@
         try {
           content = applyJsonString(jsonIo.value, { autoLoadVideo: false, autoLoadMapImage: false });
         } catch (err) {
-          alert('•Û‘¶‘O‚ÉJSON‚ğŠm”F‚µ‚Ä‚­‚¾‚³‚¢: ' + err.message);
+          alert('ä¿å­˜å‰ã«JSONã‚’ç¢ºèªã—ã¦ãã ã•ã„: ' + err.message);
           return;
         }
 
@@ -536,11 +536,11 @@
         if (isOverwrite && currentFileHandle && typeof currentFileHandle.createWritable === 'function') {
           writeToFileHandle(currentFileHandle, content)
             .then(function() {
-              alert('u' + currentFileName + 'v‚Éã‘‚«•Û‘¶‚µ‚Ü‚µ‚½B');
+              alert('ã€Œ' + currentFileName + 'ã€ã«ä¸Šæ›¸ãä¿å­˜ã—ã¾ã—ãŸã€‚');
             })
             .catch(function(err) {
               if (err && err.name !== 'AbortError') {
-                alert('ã‘‚«•Û‘¶‚É¸”s‚µ‚Ü‚µ‚½: ' + err.message);
+                alert('ä¸Šæ›¸ãä¿å­˜ã«å¤±æ•—ã—ã¾ã—ãŸ: ' + err.message);
               }
             });
           return;
@@ -550,7 +550,7 @@
           window.showSaveFilePicker({
             suggestedName: suggested,
             types: [{
-              description: 'JSON ƒtƒ@ƒCƒ‹',
+              description: 'JSON ãƒ•ã‚¡ã‚¤ãƒ«',
               accept: { 'application/json': ['.json'] }
             }]
           })
@@ -560,17 +560,17 @@
                 currentFileHandle = handle;
                 currentFileName = f.name;
                 updateFileStatus();
-                alert('u' + currentFileName + 'v‚ğ•Û‘¶‚µ‚Ü‚µ‚½B');
+                alert('ã€Œ' + currentFileName + 'ã€ã‚’ä¿å­˜ã—ã¾ã—ãŸã€‚');
               });
             });
           })
           .catch(function(err) {
             if (err && err.name !== 'AbortError') {
-              alert('•Û‘¶ƒGƒ‰[: ' + err.message);
+              alert('ä¿å­˜ã‚¨ãƒ©ãƒ¼: ' + err.message);
             }
           });
         } else {
-          const nameInput = prompt('•Û‘¶‚·‚éƒtƒ@ƒCƒ‹–¼‚ğ“ü—Í‚µ‚Ä‚­‚¾‚³‚¢:', suggested);
+          const nameInput = prompt('ä¿å­˜ã™ã‚‹ãƒ•ã‚¡ã‚¤ãƒ«åã‚’å…¥åŠ›ã—ã¦ãã ã•ã„:', suggested);
           if (!nameInput) return;
           const safeName = nameInput.endsWith('.json') ? nameInput : (nameInput + '.json');
           currentFileName = safeName;
@@ -607,7 +607,7 @@
         reader.onload = function(ev) {
           const img = new Image();
           img.onload = function() {
-            applyLoadedImageElement(img, 'ƒ[ƒJƒ‹‘I‘ğ ¨ •Û‘¶ƒpƒX: ' + suggestedPath);
+            applyLoadedImageElement(img, 'ãƒ­ãƒ¼ã‚«ãƒ«é¸æŠ â†’ ä¿å­˜ãƒ‘ã‚¹: ' + suggestedPath);
             syncJsonTextarea();
           };
           img.src = ev.target.result;
@@ -662,7 +662,7 @@
         if (typeof window.showOpenFilePicker === 'function') {
           window.showOpenFilePicker({
             types: [{
-              description: 'JSON ƒtƒ@ƒCƒ‹',
+              description: 'JSON ãƒ•ã‚¡ã‚¤ãƒ«',
               accept: { 'application/json': ['.json'] }
             }],
             multiple: false
@@ -680,7 +680,7 @@
           })
           .catch(function(err) {
             if (err && err.name !== 'AbortError') {
-              alert('JSON“Ç‚İ‚İƒGƒ‰[: ' + err.message);
+              alert('JSONèª­ã¿è¾¼ã¿ã‚¨ãƒ©ãƒ¼: ' + err.message);
             }
           });
         } else {
@@ -700,7 +700,7 @@
             applyJsonString(ev.target.result, { autoLoadVideo: true, autoLoadMapImage: true });
             updateFileStatus();
           } catch (err) {
-            alert('JSON‰ğÍƒGƒ‰[: ' + err.message);
+            alert('JSONè§£æã‚¨ãƒ©ãƒ¼: ' + err.message);
           }
         };
         reader.readAsText(file);
@@ -718,7 +718,7 @@
         try {
           applyJsonString(jsonIo.value, { autoLoadVideo: true, autoLoadMapImage: true });
         } catch (err) {
-          alert('JSON‚Ì\•¶ƒGƒ‰[: ' + err.message);
+          alert('JSONã®æ§‹æ–‡ã‚¨ãƒ©ãƒ¼: ' + err.message);
         }
       });
 
@@ -734,7 +734,7 @@
       });
 
       document.getElementById('clear-points-btn').addEventListener('click', function() {
-        if (confirm('‹L˜^‚µ‚½À•Wƒf[ƒ^‚ğ‚·‚×‚ÄÁ‹‚µ‚Ü‚·‚©H')) {
+        if (confirm('è¨˜éŒ²ã—ãŸåº§æ¨™ãƒ‡ãƒ¼ã‚¿ã‚’ã™ã¹ã¦æ¶ˆå»ã—ã¾ã™ã‹ï¼Ÿ')) {
           routeData = [];
           syncJsonTextarea();
         }
