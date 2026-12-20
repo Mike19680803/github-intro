@@ -38,5 +38,11 @@
   {
     "label": "探索ルート1",
     "path": "./JSONS/maze_route_YQsHqOxhlS8_02.json"
+  },
+  {
+    "label": "福生 Room5 近傍",
+    "path": "./JSONS/maze_route_U7aT_hQGss0.json"
   }
+
+  
 ]
