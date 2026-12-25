@@ -42,6 +42,10 @@
   {
     "label": "福生 Room5 近傍",
     "path": "./JSONS/maze_route_U7aT_hQGss0.json"
+  },
+  {
+    "label": "福生 Room7 9 10 11",
+    "path": "./JSONS/maze_route_7-9-10-11.json"
   }
 
   
