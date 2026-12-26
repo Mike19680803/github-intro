@@ -415,3 +415,316 @@
 
         // 経路ライン
         ctx.save();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        routeData.forEach((p, idx) => {
+          const px = Number(p.x) * canvas.width;
+          const py = Number(p.y) * canvas.height;
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+        ctx.restore();
+
+        // ポイント描画
+        routeData.forEach((p, idx) => {
+          const px = Number(p.x) * canvas.width;
+          const py = Number(p.y) * canvas.height;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(px, py, 11, 0, Math.PI * 2);
+          ctx.fillStyle = '#ef4444';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 12px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(idx + 1), px, py);
+          ctx.restore();
+        });
+      }
+
+      function syncJsonTextarea() {
+        const payload = {
+          videoId: currentVideoId || '',
+          mapImage: mapImageSrc || '',
+          points: routeData
+        };
+        jsonOutput.value = JSON.stringify(payload, null, 2);
+        pointCountLabel.textContent = String(routeData.length);
+      }
+
+      function applyRouteJsonObject(data) {
+        if (Array.isArray(data)) {
+          routeData = data;
+        } else if (data && typeof data === 'object') {
+          if (Array.isArray(data.points)) {
+            routeData = data.points;
+          } else if (Array.isArray(data.route)) {
+            routeData = data.route;
+          }
+          if (data.videoId) {
+            ytUrlInput.value = data.videoId;
+            loadYouTubeVideo(data.videoId);
+          }
+          if (data.mapImage && typeof data.mapImage === 'string') {
+            loadMapImageFromUrl(data.mapImage);
+          }
+        }
+        syncJsonTextarea();
+        renderRoute();
+      }
+
+      function loadMapImageFromUrl(src) {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = function () {
+          mapImage = img;
+          mapImageSrc = src;
+          canvas.width = img.naturalWidth || 900;
+          canvas.height = img.naturalHeight || 1272;
+          renderRoute();
+          syncJsonTextarea();
+          setStatus(`マップ画像を読み込みました (${canvas.width}x${canvas.height})`);
+        };
+        img.onerror = function () {
+          setStatus('マップ画像の読み込みに失敗しました');
+        };
+        img.src = src;
+      }
+
+      // マニフェスト（./index.json）読込
+      async function loadRepoManifest(showAlert = false) {
+        try {
+          const res = await fetch(MANIFEST_URL, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const list = await res.json();
+          if (!Array.isArray(list)) {
+            throw new Error('index.json は配列形式である必要があります');
+          }
+
+          repoJsonSelect.innerHTML = '<option value="">-- リポジトリJSONを選択 --</option>';
+          let added = 0;
+
+          list.forEach((item) => {
+            if (typeof item === 'string' && item.trim()) {
+              const opt = document.createElement('option');
+              opt.value = item.trim();
+              opt.textContent = item.trim();
+              repoJsonSelect.appendChild(opt);
+              added++;
+            } else if (item && typeof item === 'object' && item.path) {
+              const opt = document.createElement('option');
+              opt.value = String(item.path);
+              opt.textContent = item.label ? String(item.label) : String(item.path);
+              repoJsonSelect.appendChild(opt);
+              added++;
+            }
+          });
+
+          setStatus(`一覧を更新しました (${added}件)`);
+        } catch (err) {
+          console.error('manifest load error:', err);
+          setStatus(`一覧の取得に失敗しました: ${err.message}`);
+          if (showAlert) {
+            alert(`index.json の読み込みに失敗しました: ${err.message}`);
+          }
+        }
+      }
+
+      async function fetchAndLoadJson(url) {
+        if (!url) {
+          setStatus('JSONのURLまたはパスが指定されていません');
+          return;
+        }
+        try {
+          const res = await fetch(url, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          applyRouteJsonObject(data);
+          setStatus(`JSONを読み込みました: ${url}`);
+        } catch (err) {
+          console.error('JSON fetch error:', err);
+          setStatus(`JSON読込エラー: ${err.message}`);
+          alert(`JSONの読み込みに失敗しました: ${err.message}`);
+        }
+      }
+
+      // 確定仕様：時刻基準の「1つ戻る」（ソート崩れ耐性あり・確認ダイアログなし）
+      function undoPointAtCurrentTime() {
+        // 1. データ空チェック
+        if (!Array.isArray(routeData) || routeData.length === 0) return;
+
+        // 2. プレイヤー未初期化 / 取得失敗時は何もしない（安全重視）
+        if (!player || typeof player.getCurrentTime !== 'function') return;
+        const currentTime = Number(player.getCurrentTime());
+        if (!Number.isFinite(currentTime)) return;
+
+        // 3. 1番目のポイント（最古の有効time）より前は削除しない
+        const validTimes = routeData
+          .map((p) => Number(p?.time))
+          .filter((t) => Number.isFinite(t));
+        if (validTimes.length === 0) return;
+
+        const minTime = Math.min(...validTimes);
+        if (currentTime < minTime) return;
+
+        // 4. currentTime 以下の要素の中で、time が最大のインデックスを探す（ソート崩れ耐性）
+        let targetIndex = -1;
+        let maxTime = -Infinity;
+
+        for (let i = 0; i < routeData.length; i++) {
+          const t = Number(routeData[i]?.time);
+          if (!Number.isFinite(t)) continue;
+          if (t <= currentTime && t >= maxTime) {
+            maxTime = t;
+            targetIndex = i;
+          }
+        }
+
+        if (targetIndex === -1) return;
+
+        // 5. 該当ポイントを削除して表示を同期（確認ダイアログなし）
+        routeData.splice(targetIndex, 1);
+        syncJsonTextarea();
+        renderRoute();
+        setStatus(`時刻 ${maxTime.toFixed(2)} 秒のポイントを削除しました`);
+      }
+
+      // キャンバスクリックでポイント追加
+      canvas.addEventListener('click', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width;
+        const y = (e.clientY - rect.top) / rect.height;
+
+        let t = 0;
+        if (player && isPlayerReady && typeof player.getCurrentTime === 'function') {
+          const current = Number(player.getCurrentTime());
+          if (Number.isFinite(current)) t = Number(current.toFixed(2));
+        }
+
+        routeData.push({
+          time: t,
+          x: Number(x.toFixed(4)),
+          y: Number(y.toFixed(4))
+        });
+
+        syncJsonTextarea();
+        renderRoute();
+        setStatus(`ポイント追加: ${t.toFixed(2)} 秒`);
+      });
+
+      // ボタンイベント登録
+      refreshManifestBtn.addEventListener('click', () => loadRepoManifest(true));
+
+      loadRepoJsonBtn.addEventListener('click', () => {
+        const selectedPath = repoJsonSelect.value;
+        if (!selectedPath) {
+          setStatus('プルダウンからJSONを選択してください');
+          return;
+        }
+        jsonUrlInput.value = selectedPath;
+        fetchAndLoadJson(selectedPath);
+      });
+
+      loadUrlBtn.addEventListener('click', () => {
+        fetchAndLoadJson(jsonUrlInput.value.trim());
+      });
+
+      openJsonBtn.addEventListener('click', async () => {
+        if (window.showOpenFilePicker) {
+          try {
+            const [handle] = await window.showOpenFilePicker({
+              types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
+            });
+            const file = await handle.getFile();
+            const text = await file.text();
+            applyRouteJsonObject(JSON.parse(text));
+            setStatus(`ローカルJSONを読み込みました: ${file.name}`);
+            return;
+          } catch (err) {
+            if (err.name === 'AbortError') return;
+          }
+        }
+        jsonFileInput.value = '';
+        jsonFileInput.click();
+      });
+
+      jsonFileInput.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          applyRouteJsonObject(JSON.parse(text));
+          setStatus(`ローカルJSONを読み込みました: ${file.name}`);
+        } catch (err) {
+          setStatus(`JSON解析エラー: ${err.message}`);
+          alert(`JSONの読み込みに失敗しました: ${err.message}`);
+        }
+      });
+
+      openMapBtn.addEventListener('click', () => {
+        mapFileInput.value = '';
+        mapFileInput.click();
+      });
+
+      mapFileInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          loadMapImageFromUrl(ev.target.result);
+        };
+        reader.readAsDataURL(file);
+      });
+
+      loadYtBtn.addEventListener('click', () => {
+        loadYouTubeVideo(ytUrlInput.value);
+      });
+
+      undoBtn.addEventListener('click', undoPointAtCurrentTime);
+
+      clearBtn.addEventListener('click', () => {
+        routeData = [];
+        syncJsonTextarea();
+        renderRoute();
+        setStatus('すべてのポイントを消去しました');
+      });
+
+      applyJsonBtn.addEventListener('click', () => {
+        try {
+          const parsed = JSON.parse(jsonOutput.value);
+          applyRouteJsonObject(parsed);
+          setStatus('テキストエリアのJSONを反映しました');
+        } catch (err) {
+          alert(`JSONの形式が正しくありません: ${err.message}`);
+        }
+      });
+
+      downloadJsonBtn.addEventListener('click', () => {
+        syncJsonTextarea();
+        const blob = new Blob([jsonOutput.value], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = currentVideoId ? `maze_route_${currentVideoId}.json` : 'maze_route.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      });
+
+      // 初期化
+      renderRoute();
+      syncJsonTextarea();
+      loadRepoManifest(false);
+    })();
+  </script>
+</body>
+</html>
