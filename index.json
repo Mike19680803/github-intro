@@ -42,6 +42,14 @@
   {
     "label": "福生 Room7 9 10 11",
     "path": "./JSONS/maze_route_7-9-10-11.json"
+  },
+  {
+    "label": "厚木 Roomxx",
+    "path": "./JSONS/maze_route_Atsugi_room11_h43vSeFKO9Y.json"
+  },
+  {
+    "label": "厚木 Roomxx",
+    "path": "./JSONS/maze_route_Atsugi_Fg0AEXQC5jA.json"
   }
 
   
